@@ -5,8 +5,8 @@
 - A save of the settings creates the missing twin collections, navigations and global sets. The addon adds the `translation` and `language` fields to the blueprints at runtime: do not add them to a blueprint file.
 - The translations of an entry form a group, linked by the `translation` field: the default-language entry lists one entry per other language, each of them links it. Set it on one side only: the listener writes the back links. Hreflang and the switcher show every published page of the group.
 - The addon adds `<html lang>`, the hreflang alternates, `og:locale` and the hidden form `language` input to each page. Do not add them to a template again. Use `@{{ language_switcher }}` for the switcher.
-- A tagged collection (for example reviews) has one entry per language. Filter it with `LanguageFilter`.
-- Global text per language: the global set of another language holds only what differs. Inject `Isapp\LanguageRegistry\GlobalsLocalizer` and read it with `for('handle')->get('key')`.
+- A tagged collection (for example reviews) has one entry per language. Filter it with `LanguageFilter::filter()`. Filter the stored ids of a set of field values with `LanguageFilter::values()`.
+- Global text per language: the global set of another language holds only what differs. Inject `Isapp\LanguageRegistry\GlobalsLocalizer` and read it with `for('handle')->get('key')`, or `->value('key')` for the augmented value (a `link` field gives an `ArrayableLink`). `withoutFallback()` reads the own set only.
 - Test the content of the site with the `Isapp\LanguageRegistry\Testing\AssertsLanguageRegistry` trait.
 - Always activate the `language-registry-development` skill when you add a language, a paired or tagged collection, a navigation or a global set, link translations, build a language switcher or hreflang tags, change a form, set up the sitemap, or test the registry.
 - If the skill is unavailable, read `vendor/isapp/statamic-language-registry/resources/boost/skills/language-registry-development/SKILL.md` before you make changes.

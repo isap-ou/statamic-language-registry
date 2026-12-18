@@ -138,6 +138,14 @@ $reviews = $this->filter->filter($entries, 'ru');
 
 Inject `LanguageFilter` through the constructor. There is no static call and no facade for it.
 
+An editor's entries picker lists every language, so a page can hold an entry of another language. `values()` removes those ids from a set of field values before they augment: `entries` fields, also inside `grid`, `group`, `replicator` and `bard` rows, and in fieldtypes that extend them. A removed single id becomes `[]`, so the field default does not come back. The addon's own `translation` field stays. It writes one `debug` log line per removed entry.
+
+```php
+use Statamic\Fields\Values;
+
+$values = $this->filter->values($values);           // Values in, Values out
+```
+
 ## Global text
 
 The global set of another language holds only the fields that differ. An empty field falls back to the default set.
@@ -149,7 +157,11 @@ public function __construct(private readonly GlobalsLocalizer $globals) {}
 
 $this->globals->for('site_settings')->get('address');        // the current language
 $this->globals->for('site_settings', 'ru')->get('address');
+$this->globals->for('site_settings')->value('contact_link')?->url();   // augmented: a link field gives an ArrayableLink
+$this->globals->for('site_settings')->withoutFallback()->get('logo_link'); // the own set only
 ```
+
+`get()` gives the stored value. `value()` gives the augmented value, with one `Value` layer taken off: a `link` field gives an `ArrayableLink` (it casts to the URL of `entry::<id>`), an `assets` field gives assets. When the own value augments to nothing (a link to a deleted entry), `value()` takes the fallback set. Read a `link` field with `value()`, or the page prints `entry::<id>`.
 
 The `share_globals` rows give every view a variable with the global set in the current language, for example `$settings`.
 
