@@ -1,0 +1,18 @@
+title: 'Site settings'
+tabs:
+  main:
+    sections:
+      -
+        fields:
+          -
+            handle: address
+            field:
+              type: text
+          -
+            handle: phone
+            field:
+              type: text
+          -
+            handle: contacts_link
+            field:
+              type: link
