@@ -56,4 +56,7 @@ return [
     'section_sitemap_instructions' => 'Values for the pecotamic/sitemap addon. The sitemap lists the pages of every language with their alternates.',
     'section_middleware' => 'Middleware',
     'section_middleware_instructions' => 'Where the addon sets the language of the request.',
+    'add_language' => 'Add language',
+    'empty_is_key' => 'Empty: the key.',
+    'empty_is_key_in_capitals' => 'Empty: the key in capitals.',
 ];

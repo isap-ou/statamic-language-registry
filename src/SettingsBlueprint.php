@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\View;
 use Isapp\LanguageRegistry\Data\LanguageData;
 use Isapp\LanguageRegistry\Enums\ChangeFrequency;
 use Isapp\LanguageRegistry\Rules\LanguageRows;
+use Statamic\Facades\Dictionary;
 use Statamic\Facades\GlobalSet;
 use Statamic\Rules\Handle;
 
@@ -70,23 +71,7 @@ class SettingsBlueprint
             'tabs' => [
                 'languages' => $this->tab($setting('tab_languages'), [
                     $this->section($setting('languages'), $setting('languages_instructions'), [
-                        'languages' => [
-                            'type' => 'grid',
-                            'display' => $setting('languages'),
-                            'hide_display' => true,
-                            'mode' => 'stacked',
-                            'min_rows' => 1,
-                            'validate' => ['required', 'new '.LanguageRows::class],
-                            'fields' => $this->fields([
-                                'key' => ['type' => 'text', 'display' => $setting('key'), 'validate' => ['required'], 'width' => 33],
-                                'name' => ['type' => 'text', 'display' => $setting('name'), 'width' => 33],
-                                'label' => ['type' => 'text', 'display' => $setting('label'), 'width' => 33],
-                                'prefix' => ['type' => 'text', 'display' => $setting('prefix'), 'instructions' => $setting('prefix_instructions'), 'width' => 25],
-                                'locale' => ['type' => 'text', 'display' => $setting('locale'), 'validate' => ['nullable', 'alpha_dash'], 'width' => 25],
-                                'hreflang' => ['type' => 'text', 'display' => 'hreflang', 'width' => 25],
-                                'og' => ['type' => 'text', 'display' => 'og:locale', 'width' => 25],
-                            ]),
-                        ],
+                        'languages' => $this->languagesGrid($setting),
                     ]),
                 ]),
                 'pairs' => $this->tab($setting('tab_pairs'), [
@@ -117,6 +102,7 @@ class SettingsBlueprint
                     $this->section($setting('share_globals'), $setting('share_globals_instructions'), [
                         'share_globals' => [
                             'type' => 'grid',
+                            'full_width_setting' => true,
                             'mode' => 'table',
                             'display' => $setting('share_globals'),
                             'hide_display' => true,
@@ -131,6 +117,7 @@ class SettingsBlueprint
                         'sitemap_priority' => ['type' => 'float', 'display' => $setting('sitemap_priority'), 'default' => 0.5, 'width' => 50],
                         'sitemap_priorities' => [
                             'type' => 'grid',
+                            'full_width_setting' => true,
                             'mode' => 'table',
                             'display' => $setting('sitemap_priorities'),
                             'fields' => $this->fields([
@@ -149,6 +136,37 @@ class SettingsBlueprint
     }
 
     /**
+     * The languages as a table, as on Statamic's own Sites page (Sites::blueprint()).
+     *
+     * @param  callable(string): string  $setting
+     * @return array<string, mixed>
+     */
+    private function languagesGrid(callable $setting): array
+    {
+        return [
+            'type' => 'grid',
+            'display' => $setting('languages'),
+            'hide_display' => true,
+            'full_width_setting' => true,
+            'mode' => 'table',
+            'stack_at' => 925,
+            'fullscreen' => false,
+            'add_row' => $setting('add_language'),
+            'min_rows' => 1,
+            'validate' => ['new '.LanguageRows::class],
+            'fields' => $this->fields([
+                'key' => [...$this->codeSelect($this->languageCodes()), 'display' => $setting('key'), 'validate' => ['required'], 'width' => 16],
+                'name' => ['type' => 'text', 'display' => $setting('name'), 'instructions' => $setting('empty_is_key'), 'width' => 16],
+                'label' => ['type' => 'text', 'display' => $setting('label'), 'instructions' => $setting('empty_is_key_in_capitals'), 'width' => 12],
+                'prefix' => ['type' => 'text', 'display' => $setting('prefix'), 'instructions' => $setting('prefix_instructions'), 'width' => 12],
+                'locale' => [...$this->codeSelect($this->languageCodes()), 'display' => $setting('locale'), 'instructions' => $setting('empty_is_key'), 'validate' => ['nullable', 'alpha_dash'], 'width' => 14],
+                'hreflang' => [...$this->codeSelect($this->hreflangCodes()), 'display' => 'hreflang', 'instructions' => $setting('empty_is_key'), 'width' => 14],
+                'og' => [...$this->codeSelect($this->ogLocales()), 'display' => 'og:locale', 'width' => 16],
+            ]),
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $base
      * @param  array<string, mixed>  $language
      * @param  array<string, mixed>  $twin
@@ -158,6 +176,7 @@ class SettingsBlueprint
     {
         return [
             'type' => 'grid',
+            'full_width_setting' => true,
             'mode' => 'table',
             'display' => $display,
             'hide_display' => true,
@@ -234,6 +253,52 @@ class SettingsBlueprint
         return collect(ChangeFrequency::cases())
             ->mapWithKeys(fn (ChangeFrequency $frequency): array => [$frequency->value => $frequency->value])
             ->all();
+    }
+
+    /**
+     * A searchable select that also takes a value outside its options, as the locale
+     * field of Statamic's Sites page. It stores one string.
+     *
+     * @param  array<string, string>  $options
+     * @return array<string, mixed>
+     */
+    private function codeSelect(array $options): array
+    {
+        return ['type' => 'select', 'options' => $options, 'searchable' => true, 'taggable' => true, 'clearable' => true, 'max_items' => 1];
+    }
+
+    /**
+     * The codes of Statamic's `languages` dictionary: code => "Name (code)".
+     *
+     * @return array<string, string>
+     */
+    private function languageCodes(): array
+    {
+        return collect(Dictionary::find('languages')->options())
+            ->mapWithKeys(fn (string $name, string $code): array => [$code => "{$name} ({$code})"])
+            ->all();
+    }
+
+    /**
+     * The same codes in hreflang form: `pt_BR` becomes `pt-BR`.
+     *
+     * @return array<string, string>
+     */
+    private function hreflangCodes(): array
+    {
+        return collect($this->languageCodes())
+            ->mapWithKeys(fn (string $label, string $code): array => [str_replace('_', '-', $code) => str_replace('_', '-', $label)])
+            ->all();
+    }
+
+    /**
+     * The locales of the server, from Statamic's `locales` dictionary (`uk_UA`).
+     *
+     * @return array<string, string>
+     */
+    private function ogLocales(): array
+    {
+        return Dictionary::find('locales')->options();
     }
 
     /**
