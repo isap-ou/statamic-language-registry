@@ -5,6 +5,8 @@ namespace Isapp\LanguageRegistry\Tests\Feature;
 use Isapp\LanguageRegistry\Rules\TranslationInOtherLanguage;
 use Isapp\LanguageRegistry\Tests\Concerns\BuildsLanguageContent;
 use Isapp\LanguageRegistry\Tests\TestCase;
+use Statamic\Events\EntryBlueprintFound;
+use Statamic\Facades\Blueprint;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
 
@@ -66,6 +68,20 @@ class EnsuredFieldsTest extends TestCase
         $this->assertSame('uk', $field->defaultValue());
     }
 
+    public function test_the_fields_go_into_the_sidebar_also_when_the_blueprint_has_none(): void
+    {
+        Collection::make('news')->save();
+        Collection::make('news_ru')->save();
+        Collection::make('testimonials')->save();
+        $this->changeSettings([
+            'collection_pairs' => [['base' => 'news', 'language' => 'ru']],
+            'tagged_collections' => ['testimonials'],
+        ]);
+
+        $this->assertSame(['main' => ['title'], 'sidebar' => ['translation']], $this->sidebarlessBlueprintFields('news'));
+        $this->assertSame(['main' => ['title'], 'sidebar' => ['language']], $this->sidebarlessBlueprintFields('testimonials'));
+    }
+
     public function test_a_field_the_blueprint_has_stays(): void
     {
         Collection::make('cases')->save();
@@ -93,5 +109,24 @@ class EnsuredFieldsTest extends TestCase
         Collection::make('reviews')->save();
 
         return Collection::findByHandle('reviews')->entryBlueprint()->field('language')->get('options');
+    }
+
+    /**
+     * Fires EntryBlueprintFound for a blueprint with only a `main` tab and gives the
+     * field handles of each tab after the listener ran.
+     *
+     * @return array<string, list<string>>
+     */
+    private function sidebarlessBlueprintFields(string $collection): array
+    {
+        $blueprint = Blueprint::make('article')
+            ->setNamespace('collections.'.$collection)
+            ->setContents(['tabs' => ['main' => ['sections' => [['fields' => [['handle' => 'title', 'field' => ['type' => 'text']]]]]]]]);
+
+        event(new EntryBlueprintFound($blueprint));
+
+        return $blueprint->tabs()
+            ->map(fn ($tab): array => $tab->fields()->all()->keys()->all())
+            ->all();
     }
 }

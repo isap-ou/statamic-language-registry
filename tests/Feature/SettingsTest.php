@@ -10,6 +10,7 @@ use Isapp\LanguageRegistry\Handles;
 use Isapp\LanguageRegistry\Languages;
 use Isapp\LanguageRegistry\Registry;
 use Isapp\LanguageRegistry\Rules\LanguageRows;
+use Isapp\LanguageRegistry\SettingsBlueprint;
 use Isapp\LanguageRegistry\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Statamic\Contracts\Addons\SettingsRepository;
@@ -123,6 +124,24 @@ class SettingsTest extends TestCase
     public function test_the_language_rows_are_checked(array $rows, bool $passes): void
     {
         $this->assertSame($passes, Validator::make(['languages' => $rows], ['languages' => [new LanguageRows]])->passes());
+    }
+
+    public function test_the_settings_page_groups_its_fields_into_titled_sections(): void
+    {
+        $tabs = collect($this->app->make(SettingsBlueprint::class)->contents()['tabs']);
+        $sections = $tabs->flatMap(fn (array $tab): array => $tab['sections']);
+
+        $this->assertSame(['languages', 'pairs', 'collections', 'site'], $tabs->keys()->all());
+        $this->assertGreaterThan(4, $sections->count());
+        $this->assertTrue($sections->every(fn (array $section): bool => ($section['display'] ?? '') !== '' && ($section['instructions'] ?? '') !== ''));
+        $this->assertSame([
+            'languages',
+            'collection_pairs', 'navigation_pairs', 'global_pairs',
+            'mirror_structure', 'tagged_collections', 'shared_collections',
+            'inject_head', 'inject_form_language', 'share_globals',
+            'sitemap_changefreq', 'sitemap_priority', 'sitemap_priorities',
+            'statamic_web', 'web',
+        ], $sections->flatMap(fn (array $section): array => array_column($section['fields'], 'handle'))->all());
     }
 
     public function test_a_super_user_opens_and_saves_the_settings_page(): void

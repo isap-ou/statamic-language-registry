@@ -132,6 +132,54 @@ class CreateTranslationActionTest extends TestCase
         $this->assertNull($copy->get('note'));
     }
 
+    public function test_the_copy_points_its_entries_fields_to_the_translations(): void
+    {
+        $this->buildSite();
+        Entry::make()->id('about')->collection('pages')->slug('about')->data(['title' => 'Про нас'])->save();
+        $page = ['type' => 'entries', 'collections' => ['pages', 'pages_ru']];
+        $cards = ['main' => ['sets' => ['card' => ['fields' => [['handle' => 'page', 'field' => [...$page, 'max_items' => 1]]]]]]];
+        $story = ['tabs' => ['main' => ['sections' => [['fields' => [
+            ['handle' => 'title', 'field' => ['type' => 'text']],
+            ['handle' => 'page', 'field' => [...$page, 'max_items' => 1]],
+            ['handle' => 'untranslated', 'field' => [...$page, 'max_items' => 1]],
+            ['handle' => 'pages', 'field' => $page],
+            ['handle' => 'reviews', 'field' => ['type' => 'entries', 'collections' => ['reviews']]],
+            ['handle' => 'rows', 'field' => ['type' => 'grid', 'fields' => [['handle' => 'page', 'field' => $page]]]],
+            ['handle' => 'blocks', 'field' => ['type' => 'replicator', 'sets' => $cards]],
+            ['handle' => 'body', 'field' => ['type' => 'bard', 'sets' => $cards]],
+        ]]]]]];
+        Blueprint::make('story')->setNamespace('collections.cases')->setContents($story)->save();
+        Blueprint::make('story')->setNamespace('collections.cases_ru')->setContents($story)->save();
+        $entry = Entry::make()->collection('cases')->blueprint('story')->slug('linked')->data([
+            'title' => 'Linked',
+            'page' => 'contacts',
+            'untranslated' => 'about',
+            'pages' => ['contacts', 'about', 'ru-contacts'],
+            'reviews' => ['review-uk'],
+            'rows' => [['id' => 'r1', 'page' => ['contacts', 'about']]],
+            'blocks' => [['id' => 'b1', 'type' => 'card', 'enabled' => true, 'page' => 'contacts']],
+            'body' => [
+                ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Text']]],
+                ['type' => 'set', 'attrs' => ['id' => 's1', 'values' => ['type' => 'card', 'page' => 'contacts']]],
+            ],
+        ]);
+        $entry->saveQuietly();
+
+        $copy = $this->translate($entry);
+
+        // A page with a translation becomes the translation; a page without one is left out.
+        $this->assertSame('ru-contacts', $copy->get('page'));
+        $this->assertNull($copy->get('untranslated'));
+        $this->assertSame(['ru-contacts'], $copy->get('pages'));
+        // An entry outside the paired collections stays.
+        $this->assertSame(['review-uk'], $copy->get('reviews'));
+        $this->assertSame(['ru-contacts'], $copy->get('rows')[0]['page']);
+        $this->assertSame('ru-contacts', $copy->get('blocks')[0]['page']);
+        $this->assertSame('card', $copy->get('blocks')[0]['type']);
+        $this->assertSame('ru-contacts', $copy->get('body')[1]['attrs']['values']['page']);
+        $this->assertSame('Text', $copy->get('body')[0]['content'][0]['text']);
+    }
+
     public function test_a_taken_slug_gets_a_number(): void
     {
         $this->buildSite();

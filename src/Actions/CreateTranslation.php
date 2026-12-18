@@ -6,6 +6,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection as Items;
 use Isapp\LanguageRegistry\Handles;
 use Isapp\LanguageRegistry\Languages;
+use Isapp\LanguageRegistry\Support\EntryReferences;
 use Isapp\LanguageRegistry\Support\TwinPlacement;
 use Isapp\LanguageRegistry\Translations;
 use Statamic\Actions\Action;
@@ -19,7 +20,8 @@ use Statamic\Facades\User;
  * "Create translation": copies an entry into the twin collection of another language.
  *
  * The copy is a draft with the same data, slug, blueprint and date, and its
- * `translation` field links the original; SyncTranslationLink then writes the link
+ * `translation` field links the original. Its `entries` fields point to the entries of
+ * its language (EntryReferences); SyncTranslationLink then writes the link
  * back. In a structured twin, the copy of the root page (the home) becomes the root
  * when the twin has none; any other copy goes under the twin of its parent, or at the
  * end. It shows only for an entry of a paired collection without a link. For an entry
@@ -40,6 +42,7 @@ class CreateTranslation extends Action
         private readonly Handles $handles,
         private readonly Translations $translations,
         private readonly TwinPlacement $placement,
+        private readonly EntryReferences $references,
     ) {
         parent::__construct();
     }
@@ -141,8 +144,11 @@ class CreateTranslation extends Action
         $data = $original->data()
             ->except($original->blueprint()->fields()->all()->reject->shouldBeDuplicated()->keys())
             ->except(['translation', 'duplicated_from'])
-            ->merge(['translation' => $original->id()])
             ->all();
+        $data = [
+            ...$this->references->translate($data, ($blueprint ?? $original->blueprint())->fields(), $language),
+            'translation' => $original->id(),
+        ];
 
         $copy = Entries::make()
             ->locale($original->locale())
