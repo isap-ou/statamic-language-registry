@@ -64,63 +64,85 @@ class SettingsBlueprint
             'validate' => ['nullable', 'new '.Handle::class],
         ];
 
+        $setting = fn (string $key): string => __('language-registry::settings.'.$key);
+
         return [
             'tabs' => [
-                'languages' => $this->tab(__('language-registry::settings.tab_languages'), [
-                    'languages' => [
-                        'type' => 'grid',
-                        'display' => __('language-registry::settings.languages'),
-                        'instructions' => __('language-registry::settings.languages_instructions'),
-                        'mode' => 'stacked',
-                        'min_rows' => 1,
-                        'validate' => ['required', 'new '.LanguageRows::class],
-                        'fields' => $this->fields([
-                            'key' => ['type' => 'text', 'display' => __('language-registry::settings.key'), 'validate' => ['required'], 'width' => 33],
-                            'name' => ['type' => 'text', 'display' => __('language-registry::settings.name'), 'width' => 33],
-                            'label' => ['type' => 'text', 'display' => __('language-registry::settings.label'), 'width' => 33],
-                            'prefix' => ['type' => 'text', 'display' => __('language-registry::settings.prefix'), 'instructions' => __('language-registry::settings.prefix_instructions'), 'width' => 25],
-                            'locale' => ['type' => 'text', 'display' => __('language-registry::settings.locale'), 'validate' => ['nullable', 'alpha_dash'], 'width' => 25],
-                            'hreflang' => ['type' => 'text', 'display' => 'hreflang', 'width' => 25],
-                            'og' => ['type' => 'text', 'display' => 'og:locale', 'width' => 25],
-                        ]),
-                    ],
+                'languages' => $this->tab($setting('tab_languages'), [
+                    $this->section($setting('languages'), $setting('languages_instructions'), [
+                        'languages' => [
+                            'type' => 'grid',
+                            'display' => $setting('languages'),
+                            'hide_display' => true,
+                            'mode' => 'stacked',
+                            'min_rows' => 1,
+                            'validate' => ['required', 'new '.LanguageRows::class],
+                            'fields' => $this->fields([
+                                'key' => ['type' => 'text', 'display' => $setting('key'), 'validate' => ['required'], 'width' => 33],
+                                'name' => ['type' => 'text', 'display' => $setting('name'), 'width' => 33],
+                                'label' => ['type' => 'text', 'display' => $setting('label'), 'width' => 33],
+                                'prefix' => ['type' => 'text', 'display' => $setting('prefix'), 'instructions' => $setting('prefix_instructions'), 'width' => 25],
+                                'locale' => ['type' => 'text', 'display' => $setting('locale'), 'validate' => ['nullable', 'alpha_dash'], 'width' => 25],
+                                'hreflang' => ['type' => 'text', 'display' => 'hreflang', 'width' => 25],
+                                'og' => ['type' => 'text', 'display' => 'og:locale', 'width' => 25],
+                            ]),
+                        ],
+                    ]),
                 ]),
-                'pairs' => $this->tab(__('language-registry::settings.tab_pairs'), [
-                    'collection_pairs' => $this->pairGrid(__('language-registry::settings.collection_pairs'), ['type' => 'collections', 'max_items' => 1, 'mode' => 'select'], $language, $twin),
-                    'navigation_pairs' => $this->pairGrid(__('language-registry::settings.navigation_pairs'), ['type' => 'navs', 'max_items' => 1, 'mode' => 'select'], $language, $twin),
-                    'global_pairs' => $this->pairGrid(__('language-registry::settings.global_pairs'), ['type' => 'select', 'options' => $this->globalSets()], $language, $twin),
+                'pairs' => $this->tab($setting('tab_pairs'), [
+                    $this->section($setting('collection_pairs'), $setting('collection_pairs_instructions'), [
+                        'collection_pairs' => $this->pairGrid($setting('collection_pairs'), ['type' => 'collections', 'max_items' => 1, 'mode' => 'select'], $language, $twin),
+                    ]),
+                    $this->section($setting('navigation_pairs'), $setting('navigation_pairs_instructions'), [
+                        'navigation_pairs' => $this->pairGrid($setting('navigation_pairs'), ['type' => 'navs', 'max_items' => 1, 'mode' => 'select'], $language, $twin),
+                    ]),
+                    $this->section($setting('global_pairs'), $setting('global_pairs_instructions'), [
+                        'global_pairs' => $this->pairGrid($setting('global_pairs'), ['type' => 'select', 'options' => $this->globalSets()], $language, $twin),
+                    ]),
                 ]),
-                'collections' => $this->tab(__('language-registry::settings.tab_collections'), [
-                    'mirror_structure' => ['type' => 'toggle', 'default' => false, 'display' => __('language-registry::settings.mirror_structure'), 'instructions' => __('language-registry::settings.mirror_structure_instructions')],
-                    'tagged_collections' => ['type' => 'collections', 'mode' => 'select', 'display' => __('language-registry::settings.tagged_collections'), 'instructions' => __('language-registry::settings.tagged_collections_instructions')],
-                    'shared_collections' => ['type' => 'collections', 'mode' => 'select', 'display' => __('language-registry::settings.shared_collections'), 'instructions' => __('language-registry::settings.shared_collections_instructions')],
+                'collections' => $this->tab($setting('tab_collections'), [
+                    $this->section($setting('section_structure'), $setting('section_structure_instructions'), [
+                        'mirror_structure' => ['type' => 'toggle', 'default' => false, 'display' => $setting('mirror_structure'), 'instructions' => $setting('mirror_structure_instructions')],
+                    ]),
+                    $this->section($setting('section_collections_by_language'), $setting('section_collections_by_language_instructions'), [
+                        'tagged_collections' => ['type' => 'collections', 'mode' => 'select', 'display' => $setting('tagged_collections'), 'instructions' => $setting('tagged_collections_instructions')],
+                        'shared_collections' => ['type' => 'collections', 'mode' => 'select', 'display' => $setting('shared_collections'), 'instructions' => $setting('shared_collections_instructions')],
+                    ]),
                 ]),
-                'site' => $this->tab(__('language-registry::settings.tab_site'), [
-                    'inject_head' => ['type' => 'toggle', 'default' => true, 'display' => __('language-registry::settings.inject_head'), 'instructions' => __('language-registry::settings.inject_head_instructions')],
-                    'inject_form_language' => ['type' => 'toggle', 'default' => true, 'display' => __('language-registry::settings.inject_form_language'), 'instructions' => __('language-registry::settings.inject_form_language_instructions')],
-                    'share_globals' => [
-                        'type' => 'grid',
-                        'mode' => 'table',
-                        'display' => __('language-registry::settings.share_globals'),
-                        'instructions' => __('language-registry::settings.share_globals_instructions'),
-                        'fields' => $this->fields([
-                            'variable' => ['type' => 'text', 'display' => __('language-registry::settings.variable'), 'validate' => ['required', 'alpha_dash', 'not_in:'.$this->sharedViewNames()]],
-                            'global' => ['type' => 'select', 'display' => __('language-registry::settings.global'), 'options' => $this->globalSets(), 'validate' => ['required']],
-                        ]),
-                    ],
-                    'sitemap_changefreq' => ['type' => 'select', 'display' => __('language-registry::settings.sitemap_changefreq'), 'default' => 'monthly', 'options' => $this->changeFrequencies(), 'width' => 50],
-                    'sitemap_priority' => ['type' => 'float', 'display' => __('language-registry::settings.sitemap_priority'), 'default' => 0.5, 'width' => 50],
-                    'sitemap_priorities' => [
-                        'type' => 'grid',
-                        'mode' => 'table',
-                        'display' => __('language-registry::settings.sitemap_priorities'),
-                        'fields' => $this->fields([
-                            'collection' => ['type' => 'collections', 'max_items' => 1, 'mode' => 'select', 'display' => __('language-registry::settings.collection'), 'validate' => ['required']],
-                            'priority' => ['type' => 'float', 'display' => __('language-registry::settings.priority'), 'validate' => ['required', 'numeric', 'between:0,1']],
-                        ]),
-                    ],
-                    'statamic_web' => ['type' => 'toggle', 'default' => true, 'display' => __('language-registry::settings.statamic_web'), 'instructions' => __('language-registry::settings.statamic_web_instructions'), 'width' => 50],
-                    'web' => ['type' => 'toggle', 'default' => true, 'display' => __('language-registry::settings.web'), 'instructions' => __('language-registry::settings.web_instructions'), 'width' => 50],
+                'site' => $this->tab($setting('tab_site'), [
+                    $this->section($setting('section_markup'), $setting('section_markup_instructions'), [
+                        'inject_head' => ['type' => 'toggle', 'default' => true, 'display' => $setting('inject_head'), 'instructions' => $setting('inject_head_instructions')],
+                        'inject_form_language' => ['type' => 'toggle', 'default' => true, 'display' => $setting('inject_form_language'), 'instructions' => $setting('inject_form_language_instructions')],
+                    ]),
+                    $this->section($setting('share_globals'), $setting('share_globals_instructions'), [
+                        'share_globals' => [
+                            'type' => 'grid',
+                            'mode' => 'table',
+                            'display' => $setting('share_globals'),
+                            'hide_display' => true,
+                            'fields' => $this->fields([
+                                'variable' => ['type' => 'text', 'display' => $setting('variable'), 'validate' => ['required', 'alpha_dash', 'not_in:'.$this->sharedViewNames()]],
+                                'global' => ['type' => 'select', 'display' => $setting('global'), 'options' => $this->globalSets(), 'validate' => ['required']],
+                            ]),
+                        ],
+                    ]),
+                    $this->section($setting('section_sitemap'), $setting('section_sitemap_instructions'), [
+                        'sitemap_changefreq' => ['type' => 'select', 'display' => $setting('sitemap_changefreq'), 'default' => 'monthly', 'options' => $this->changeFrequencies(), 'width' => 50],
+                        'sitemap_priority' => ['type' => 'float', 'display' => $setting('sitemap_priority'), 'default' => 0.5, 'width' => 50],
+                        'sitemap_priorities' => [
+                            'type' => 'grid',
+                            'mode' => 'table',
+                            'display' => $setting('sitemap_priorities'),
+                            'fields' => $this->fields([
+                                'collection' => ['type' => 'collections', 'max_items' => 1, 'mode' => 'select', 'display' => $setting('collection'), 'validate' => ['required']],
+                                'priority' => ['type' => 'float', 'display' => $setting('priority'), 'validate' => ['required', 'numeric', 'between:0,1']],
+                            ]),
+                        ],
+                    ]),
+                    $this->section($setting('section_middleware'), $setting('section_middleware_instructions'), [
+                        'statamic_web' => ['type' => 'toggle', 'default' => true, 'display' => $setting('statamic_web'), 'instructions' => $setting('statamic_web_instructions'), 'width' => 50],
+                        'web' => ['type' => 'toggle', 'default' => true, 'display' => $setting('web'), 'instructions' => $setting('web_instructions'), 'width' => 50],
+                    ]),
                 ]),
             ],
         ];
@@ -138,7 +160,7 @@ class SettingsBlueprint
             'type' => 'grid',
             'mode' => 'table',
             'display' => $display,
-            'instructions' => __('language-registry::settings.pairs_instructions'),
+            'hide_display' => true,
             'fields' => $this->fields([
                 'base' => [...$base, 'display' => __('language-registry::settings.base'), 'validate' => ['required']],
                 'language' => $language,
@@ -148,12 +170,23 @@ class SettingsBlueprint
     }
 
     /**
+     * @param  list<array<string, mixed>>  $sections
+     * @return array<string, mixed>
+     */
+    private function tab(string $display, array $sections): array
+    {
+        return ['display' => $display, 'sections' => $sections];
+    }
+
+    /**
+     * A section with a title and an explanation, as on the settings page of a collection.
+     *
      * @param  array<string, array<string, mixed>>  $fields
      * @return array<string, mixed>
      */
-    private function tab(string $display, array $fields): array
+    private function section(string $display, string $instructions, array $fields): array
     {
-        return ['display' => $display, 'sections' => [['fields' => $this->fields($fields)]]];
+        return ['display' => $display, 'instructions' => $instructions, 'fields' => $this->fields($fields)];
     }
 
     /**

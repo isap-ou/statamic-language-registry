@@ -93,7 +93,7 @@ share_globals:
 
 ## Link translations
 
-- In the CP, the action "Create translation" copies an entry as a draft into the twin collection and links both entries. The filter "Translation" → "No translation" lists the entries without a link.
+- In the CP, the action "Create translation" copies an entry as a draft into the twin collection and links both entries. Its `entries` fields point to the translations of the linked entries; an entry without a translation is left out. The filter "Translation" → "No translation" lists the entries without a link.
 - A CP save of a link needs the right to edit every entry whose link changes (the twin, an old partner). "Create translation" needs the right to edit the entry and to create entries in the twin collection. Code without a current user is not checked.
 - Set the `translation` field on one entry and save it. The listener `SyncTranslationLink` writes the back link and frees the old partners.
 - Do not write the back link yourself. Do not set the field on both sides in a migration or a seeder: save one side with `save()`, not `saveQuietly()`, so the listener runs.
@@ -162,7 +162,7 @@ A Statamic form posts to `/!/forms/{form}`, outside the language prefix. The add
 
 ## Middleware and static cache
 
-- `SetLanguage` runs in `statamic.web` right after Statamic's `Localize`, before the static cache. It also runs on Statamic's nocache route and takes the language from the posted page URL. `SetLanguageInWebGroup` runs last in `web`.
+- `SetLanguage` runs in `statamic.web` right after Statamic's `Localize`, before the static cache. It also runs on Statamic's nocache route and takes the language from the posted page URL. `SetLanguageInWebGroup` is pushed to the end of `web` when the addon boots; middleware that another package pushes later runs after it.
 - Turn a group off with the `statamic_web` or `web` toggle. Do not set the locale in your own middleware.
 - The listener invalidates the cached page of the partner when an entry of a pair changes or goes live by its date.
 - The listener flushes the whole static cache when the home of a language goes live, stops being live or is deleted.

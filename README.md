@@ -30,18 +30,18 @@ composer require isapp/statamic-language-registry
 Open **Tools → Addons → Language Registry → Settings**. The page needs the permission `edit isapp/statamic-language-registry settings` (a super user has it). Statamic stores the settings in `resources/addons/language-registry.yaml`.
 
 1. **Languages.** The first row is the default language. It lives at `/` and has no prefix. Every other row needs a unique prefix, for example `ru` for `/ru`. Save.
-2. **Pairs.** Add a row per collection, navigation and global set of the default language, and pick the other language. Leave the twin handle empty for `{base}_{language}` (`pages_ru`), or type the handle of a twin that exists. Save.
+2. **Pairs.** The tab has a section for collections, for navigations and for global sets. Add a row per collection, navigation and global set of the default language, and pick the other language. Leave the twin handle empty for `{base}_{language}` (`pages_ru`), or type the handle of a twin that exists. Save.
 3. The save creates each twin that does not exist yet:
    - a collection with the settings and the blueprints of its base, and its route under the prefix. A structured base gives a structured twin. When the base has a root page, the root of the twin is the home of the language (`/ru`).
    - a navigation with the collections, the depth and the tree of its base, in the other language;
    - a global set with the blueprint and the values of its base.
    The wizard never changes or deletes what exists.
-4. **Collections.** List the collections with one entry per language (for example reviews): their entries get a `language` field. List the shared collections: one entry serves every language.
-5. **Site.** The toggles for the page markup, the form language, the automatic structure mirror and the middleware, the global sets for every view, and the sitemap priorities.
+4. **Collections.** The section **Structure** has the toggle for the automatic structure mirror. In **Collections without twins**, list the collections with one entry per language (for example reviews): their entries get a `language` field. List the shared collections: one entry serves every language.
+5. **Site.** The sections **Page markup** (the page markup and the form language), **Global sets in every view**, **Sitemap** and **Middleware**.
 
 ## Work with translations
 
-- **Create translation.** In the entry listing or on an entry, run the action "Create translation". The copy is a draft in the twin collection, with the same data and slug. Both entries link each other. The copy of the home becomes the root of the twin tree; a child goes under the twin of its parent. With more than one other language, pick the language. The action needs the right to edit the entry and to create entries in the twin collection.
+- **Create translation.** In the entry listing or on an entry, run the action "Create translation". The copy is a draft in the twin collection, with the same data and slug. Both entries link each other. An `entries` field of the copy points to the translations of the linked entries; an entry without a translation is left out, and an entry of a collection that is not paired stays. The copy of the home becomes the root of the twin tree; a child goes under the twin of its parent. With more than one other language, pick the language. The action needs the right to edit the entry and to create entries in the twin collection.
 - **Translation filter.** Filter the listing by "No translation", select all and run "Create translation" once.
 - **Link by hand.** Pick the twin in the `translation` field of one entry and save. The addon writes the link back to the other entry. A copy made by "Duplicate" gets no link. The editor needs the right to edit every entry whose link changes: the twin, and an old partner that loses its link.
 - **Apply structure.** In the list of collections or navigations, run "Apply structure to other languages" on the default-language one. Each twin tree takes the order of the base tree. A page without a translation is skipped and its children move up. Pages that only the other language has stay at the end. With the toggle "Apply the structure automatically", each save of a base tree does the same.
@@ -80,7 +80,7 @@ In PHP, inject the service through the constructor. Inject `Isapp\LanguageRegist
 
 ## Middleware
 
-The addon puts `SetLanguage` into `statamic.web` right after Statamic's `Localize` middleware, before the static cache. It also adds `SetLanguage` to Statamic's nocache route, which takes the language from the path of the page. `SetLanguageInWebGroup` goes last into `web`. Turn a group off on the **Site** tab of the settings. The middleware stays in its group and reads its toggle on each request, so a change applies from the next request.
+The addon puts `SetLanguage` into `statamic.web` right after Statamic's `Localize` middleware, before the static cache. It also adds `SetLanguage` to Statamic's nocache route, which takes the language from the path of the page. `SetLanguageInWebGroup` is pushed to the end of `web` when the addon boots; middleware that another package pushes later runs after it. Turn a group off on the **Site** tab of the settings. The middleware stays in its group and reads its toggle on each request, so a change applies from the next request.
 
 A Statamic form posts to `/!/forms/{form}`, outside the language prefix. The posted `language` field gives the language of that request. The addon adds the field (see [Front end](#front-end)). A form in a nocache region needs it in its template:
 

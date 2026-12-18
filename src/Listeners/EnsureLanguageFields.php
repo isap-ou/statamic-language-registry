@@ -16,6 +16,7 @@ use Statamic\Support\Str;
  *   max 1, not copied into a duplicate, checked by the TranslationInOtherLanguage rule);
  * - a tagged collection gets the `language` select (the language keys, default = the
  *   default language).
+ * Both go to the `sidebar` tab, also in a blueprint without one.
  *
  * A field that the blueprint already has stays as it is (for example the imported
  * fieldset `language-registry::translation`). The blueprint editor of the CP shows
@@ -27,6 +28,12 @@ use Statamic\Support\Str;
  */
 class EnsureLanguageFields
 {
+    /**
+     * The tab of the fields: the CP shows the `sidebar` tab next to the other tabs, with
+     * slug, date and status. Statamic adds the tab when the blueprint has none.
+     */
+    private string $sidebar = 'sidebar';
+
     public function __construct(
         private readonly Languages $languages,
         private readonly Handles $handles,
@@ -45,11 +52,11 @@ class EnsureLanguageFields
         $collection = Str::after($namespace, 'collections.');
 
         if ($this->handles->isRoutable($collection) && ! $blueprint->hasField('translation')) {
-            $blueprint->ensureField('translation', $this->translationField($collection), $this->tab($blueprint));
+            $blueprint->ensureField('translation', $this->translationField($collection), $this->sidebar);
         }
 
         if ($this->handles->isTagged($collection) && ! $blueprint->hasField('language')) {
-            $blueprint->ensureField('language', $this->languageField(), $this->tab($blueprint));
+            $blueprint->ensureField('language', $this->languageField(), $this->sidebar);
         }
     }
 
@@ -107,13 +114,5 @@ class EnsureLanguageFields
             ->unique()
             ->values()
             ->all();
-    }
-
-    /**
-     * The sidebar, where Statamic shows slug, date and status, when the blueprint has one.
-     */
-    private function tab(Blueprint $blueprint): ?string
-    {
-        return $blueprint->hasTab('sidebar') ? 'sidebar' : null;
     }
 }
