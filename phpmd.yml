@@ -1,0 +1,31 @@
+# PHPMD 3 rule set of the package: `vendor/bin/phpmd analyze src`.
+# StaticAccess is off: the package calls Statamic and Laravel facades by design, and
+# owns no static members except the ones that Statamic or pecotamic require.
+name: isapp/statamic-language-registry
+description: PHPMD rules of the language registry addon.
+paths:
+  - src/
+rules:
+  - ref: rulesets/cleancode.xml
+    exclude:
+      - StaticAccess
+  - ref: rulesets/codesize.xml
+  - ref: rulesets/design.xml
+  - ref: rulesets/naming.xml
+    exclude:
+      - ShortVariable
+      - ShortMethodName
+      - LongMethodName
+  # `$id` (an entry id) and `$og` (the og:locale of a language) are the words of Statamic and Open Graph.
+  - ref: rulesets/naming.xml/ShortVariable
+    properties:
+      exceptions: id,og
+  # Translations::of($entry) is public API: "the language of".
+  - ref: rulesets/naming.xml/ShortMethodName
+    properties:
+      exceptions: of
+  # The assert methods of Testing\AssertsLanguageRegistry are public API: they read as sentences.
+  - ref: rulesets/naming.xml/LongMethodName
+    properties:
+      exceptions: assertPairedBlueprintsHaveATranslationField,assertTaggedCollectionsHaveALanguageField
+  - ref: rulesets/unusedcode.xml

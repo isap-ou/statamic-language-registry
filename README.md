@@ -1,0 +1,159 @@
+# Language Registry for Statamic
+
+A Statamic 6 addon for a site with its languages on one Statamic site. Each language has its own collections and a URL prefix (`/` for the default language, `/ru` for Russian, and so on).
+
+An editor sets up and runs the languages in the Control Panel. A developer installs the package and needs no template edits.
+
+The addon gives:
+
+- a settings page in the CP: the languages and the pairs of collections, navigations and global sets;
+- a wizard: a save of the settings creates the missing twin collections, navigations and global sets;
+- the `translation` field and the `language` field in the blueprints, without a blueprint edit;
+- the action "Create translation": a copy of an entry as a draft in the other language, linked both ways;
+- the filter "Translation" in the entry listing: entries without a translation, or with a draft one;
+- the action "Apply structure to other languages", and an optional automatic mirror of the page tree;
+- `<html lang>`, hreflang alternates, `og:locale` and the form language, added to each page;
+- the tag `{{ language_switcher }}`;
+- the language of each request, from its path or from a posted `language` field;
+- global sets per language with a per-field fallback to the default language;
+- optional: hreflang alternates in the sitemap of `pecotamic/sitemap`;
+- a testing trait that checks the content of a site against the registry.
+
+## Install
+
+```bash
+composer require isapp/statamic-language-registry
+```
+
+## Set up in the Control Panel
+
+Open **Tools → Addons → Language Registry → Settings**. The page needs the permission `edit isapp/statamic-language-registry settings` (a super user has it). Statamic stores the settings in `resources/addons/language-registry.yaml`.
+
+1. **Languages.** The first row is the default language. It lives at `/` and has no prefix. Every other row needs a unique prefix, for example `ru` for `/ru`. Save.
+2. **Pairs.** Add a row per collection, navigation and global set of the default language, and pick the other language. Leave the twin handle empty for `{base}_{language}` (`pages_ru`), or type the handle of a twin that exists. Save.
+3. The save creates each twin that does not exist yet:
+   - a collection with the settings and the blueprints of its base, and its route under the prefix. A structured base gives a structured twin. When the base has a root page, the root of the twin is the home of the language (`/ru`).
+   - a navigation with the collections, the depth and the tree of its base, in the other language;
+   - a global set with the blueprint and the values of its base.
+   The wizard never changes or deletes what exists.
+4. **Collections.** List the collections with one entry per language (for example reviews): their entries get a `language` field. List the shared collections: one entry serves every language.
+5. **Site.** The toggles for the page markup, the form language, the automatic structure mirror and the middleware, the global sets for every view, and the sitemap priorities.
+
+## Work with translations
+
+- **Create translation.** In the entry listing or on an entry, run the action "Create translation". The copy is a draft in the twin collection, with the same data and slug. Both entries link each other. The copy of the home becomes the root of the twin tree; a child goes under the twin of its parent. With more than one other language, pick the language.
+- **Translation filter.** Filter the listing by "No translation", select all and run "Create translation" once.
+- **Link by hand.** Pick the twin in the `translation` field of one entry and save. The addon writes the link back to the other entry. A copy made by "Duplicate" gets no link.
+- **Apply structure.** In the list of collections or navigations, run "Apply structure to other languages" on the default-language one. Each twin tree takes the order of the base tree. A page without a translation is skipped and its children move up. Pages that only the other language has stay at the end. With the toggle "Apply the structure automatically", each save of a base tree does the same.
+
+Hreflang and the switcher show a translation only while both entries are published.
+
+## Front end
+
+The addon adds to each Statamic page, unless the page has it already:
+
+- `lang` on `<html>`, the hreflang alternates and `og:locale` in `<head>`;
+- a hidden `language` input in each form that posts to `/!/forms/…`, so the validation messages come in the language of the page. A form in a nocache region does not get it.
+
+Add the switcher to a layout:
+
+```antlers
+{{ language_switcher }}
+```
+
+The single tag renders `resources/views/vendor/language-registry/switcher.blade.php` when the site has that file, else the view of the package. The pair form loops over all languages:
+
+```antlers
+{{ language_switcher }}
+    {{ if current }}<span>{{ label }}</span>{{ elseif url }}<a href="{{ url }}">{{ label }}</a>{{ /if }}
+{{ /language_switcher }}
+```
+
+Each row has `code`, `name`, `label`, `hreflang`, `current`, `default` and `url`. The url is the page for the current language, else its published translation, else the published home of that language, else empty. Pass `id="…"` for another entry. In Blade, use `<s:language_switcher />`.
+
+Helpers for Blade and PHP come in three services, each with a facade in `Isapp\LanguageRegistry\Facades`:
+- `Languages` (facade `Language`): the languages and the current one. `Language::current()`, `Language::url('/contacts')`, `Language::homeUrl()`, `Language::language()->hreflang` (the `Data\LanguageData` of the current language).
+- `Handles` (facade `Handles`): the collections, navigations and global sets of each language. `Handles::collection('articles')` (the handle in the current language), `Handles::navigation('main')`, `Handles::globalSet('site_settings')`.
+- `Translations` (facade `Translation`): the language of an entry and its translation. `Translation::of($entry)`, `Translation::translationOf($entry)`, `Translation::alternates($entry)` (a collection of `Data\AlternateData` with `hreflang` and `url`), `Translation::switchUrl($entry)`.
+
+In PHP, inject the service through the constructor. Inject `Isapp\LanguageRegistry\LanguageFilter` and call `filter($entries)` to keep the entries of the current language. Inject `Isapp\LanguageRegistry\GlobalsLocalizer` and call `for('site_settings')->get('address')` to read a global value with the fallback.
+
+## Middleware
+
+The addon puts `SetLanguage` into `statamic.web` right after Statamic's `Localize` middleware, before the static cache. It also adds `SetLanguage` to Statamic's nocache route, which takes the language from the path of the page. `SetLanguageInWebGroup` goes last into `web`. Turn a group off on the **Site** tab of the settings. The middleware stays in its group and reads its toggle on each request, so a change applies from the next request.
+
+A Statamic form posts to `/!/forms/{form}`, outside the language prefix. The posted `language` field gives the language of that request. The addon adds the field (see [Front end](#front-end)). A form in a nocache region needs it in its template:
+
+```blade
+<input type="hidden" name="language" value="{{ \Isapp\LanguageRegistry\Facades\Language::current() }}">
+```
+
+## Static cache
+
+Every page without a published translation links the home of the other language in its switcher. So the listener flushes the whole static cache when the home of a language goes live, stops being live or is deleted. When an entry of a pair changes or goes live by its date, the listener invalidates the page of its partner.
+
+## Sitemap (pecotamic/sitemap)
+
+With `pecotamic/sitemap` installed, `/sitemap.xml` lists the hreflang alternates of each published pair. Set the priorities on the **Site** tab of the settings, and point the sitemap at them in `config/pecotamic/sitemap.php`:
+
+```php
+'properties' => [\Isapp\LanguageRegistry\Sitemap\SitemapEntries::class, 'properties'],
+'entry_types' => [/* the routable collections of the registry */],
+'include_terms' => false,
+'include_collection_terms' => false,
+```
+
+The pecotamic defaults list every collection and every taxonomy term. Set `entry_types` and the two term keys for your site.
+
+A view of your own in `<view path>/vendor/pecotamic/sitemap` (for example `resources/views/vendor/pecotamic/sitemap`) still wins. It gets `$alternates` too: a collection keyed by the absolute URL, with `hreflang` and `url` in each item.
+
+## Limits
+
+- A link joins an entry of the default language and one twin. With three or more languages, an entry of the default language links one of them; the switcher sends the other languages to their home.
+- The site must run at the root of its domain. The switcher links the home URI (`/ru`) without a base path.
+- On a new entry the validation rule knows only its collection. In the default `pages` collection, save the home of the other language once before you link it, or set the link on the default home.
+- The `translation` and `language` fields come at runtime. A save in the blueprint editor writes them into the blueprint file; then the field of the file wins. Another addon that rewrites the blueprint after this addon can drop them.
+- A twin collection of a nested structure gets an Antlers route, for example `{{ parent_uri ?: 'ru' }}/{{ slug }}`: the prefix comes once, for a page without a parent.
+- The wizard and the actions work on the default Statamic site. The addon targets one Statamic site (Statamic Core).
+
+## Laravel Boost
+
+The package ships a Boost guideline (`resources/boost/guidelines/core.blade.php`) and the skill `language-registry-development`. Run `php artisan boost:install` or `php artisan boost:update` in your site to add them.
+
+## Testing your site
+
+```php
+use Isapp\LanguageRegistry\Testing\AssertsLanguageRegistry;
+
+class LanguageRegistryTest extends TestCase
+{
+    use AssertsLanguageRegistry;
+
+    public function test_the_content_matches_the_language_registry(): void
+    {
+        $this->assertLanguageRegistry();
+    }
+}
+```
+
+## Development
+
+```bash
+composer install
+npm install
+composer check        # Pint, PHPMD, deptrac and PHPUnit
+composer format       # Pint writes the PHP style
+npm run format        # Prettier writes the Blade views
+```
+
+The code follows these rules:
+- No static methods, static properties or constants of our own. The exceptions are what Statamic or a package requires: `title()`, `$handle`, `getFacadeAccessor()` and `SitemapEntries::properties()` (pecotamic calls the config value as a function).
+- Services come through the constructor. Four places take services from the container: `Rules\TranslationInOtherLanguage` (Statamic builds the rule with `new`), `Listeners\CreateLanguageTwins` (it makes the services again after a settings save), `Sitemap\SitemapEntries::properties()` (pecotamic calls it as a function) and `Testing\AssertsLanguageRegistry` (a trait of the test case).
+- Structured values pass as `spatie/laravel-data` objects (`src/Data`). Closed sets of values are enums (`src/Enums`).
+- Collections replace the `array_*` functions.
+- `deptrac.yaml` sets the layers: Enums, Data, Core, Rules, Integration, Facades, Testing and Provider.
+- `phpmd.yml` sets the PHPMD rules. `phpmd.baseline.xml` holds the size findings for `SettingsData`, `CreateLanguageTwins` and `ServiceProvider`. PDepend keeps a cache in `~/.pdepend`. If PHPMD shows an old result, clear that folder.
+
+## License
+
+MIT. See [LICENSE.md](LICENSE.md).

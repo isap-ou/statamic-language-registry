@@ -1,0 +1,80 @@
+{
+    "name": "isapp/statamic-language-registry",
+    "description": "Language registry for a single Statamic site: languages by URL prefix, a two-way translation link between entries, hreflang and a language switcher for published pairs, per-language globals, and sitemap alternates.",
+    "keywords": [
+        "statamic",
+        "statamic-addon",
+        "laravel",
+        "languages",
+        "hreflang",
+        "translations"
+    ],
+    "homepage": "https://github.com/isap-ou/statamic-language-registry",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Andrii Trush",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "spatie/laravel-data": "^4.23",
+        "statamic/cms": "^6.0"
+    },
+    "require-dev": {
+        "deptrac/deptrac": "^4.7",
+        "laravel/pint": "^1.0",
+        "orchestra/testbench": "^10.0|^11.0",
+        "pecotamic/sitemap": "^2.0",
+        "phpmd/phpmd": "^3.0",
+        "phpunit/phpunit": "^12.0"
+    },
+    "suggest": {
+        "pecotamic/sitemap": "Adds the hreflang alternates of translated pairs to /sitemap.xml."
+    },
+    "autoload": {
+        "psr-4": {
+            "Isapp\\LanguageRegistry\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Isapp\\LanguageRegistry\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/phpunit",
+        "format": "vendor/bin/pint",
+        "format:check": "vendor/bin/pint --test",
+        "phpmd": "vendor/bin/phpmd analyze src --no-progress",
+        "deptrac": "vendor/bin/deptrac analyse --no-progress",
+        "check": [
+            "@format:check",
+            "@phpmd",
+            "@deptrac",
+            "@test"
+        ]
+    },
+    "extra": {
+        "statamic": {
+            "name": "Language Registry",
+            "description": "Languages by URL prefix, two-way translation links, hreflang and a language switcher for one Statamic site.",
+            "slug": "language-registry"
+        },
+        "laravel": {
+            "providers": [
+                "Isapp\\LanguageRegistry\\ServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pixelfear/composer-dist-plugin": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

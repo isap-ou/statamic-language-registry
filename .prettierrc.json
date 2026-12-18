@@ -1,0 +1,18 @@
+{
+    "plugins": [
+        "@shufo/prettier-plugin-blade"
+    ],
+    "endOfLine": "lf",
+    "overrides": [
+        {
+            "files": [
+                "*.blade.php"
+            ],
+            "options": {
+                "parser": "blade",
+                "tabWidth": 4,
+                "printWidth": 120
+            }
+        }
+    ]
+}

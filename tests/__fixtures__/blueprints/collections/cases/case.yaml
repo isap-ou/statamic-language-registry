@@ -1,0 +1,17 @@
+title: Case
+tabs:
+  main:
+    sections:
+      -
+        fields:
+          -
+            handle: title
+            field:
+              type: text
+              required: true
+          -
+            handle: translation
+            field: language-registry::translation.translation
+            config:
+              display: Case translation
+              collections: [cases_ru]

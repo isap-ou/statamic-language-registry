@@ -1,0 +1,73 @@
+# The layers of the package and what each may use: `vendor/bin/deptrac analyse`.
+# Classes of Statamic, Laravel and other packages are in no layer, so every layer may use them.
+deptrac:
+  paths:
+    - ./src
+  layers:
+    # Closed sets of values.
+    - name: Enums
+      collectors:
+        - type: directory
+          value: src/Enums/.*
+    # The settings and the rows that pass between classes.
+    - name: Data
+      collectors:
+        - type: directory
+          value: src/Data/.*
+    # The registry and the services that answer language questions.
+    - name: Core
+      collectors:
+        - type: classNameRegex
+          value: '#^Isapp\\LanguageRegistry\\(Registry|Languages|Handles|Translations|LanguageFilter|GlobalsLocalizer|LocalizedGlobals)$#'
+        - type: directory
+          value: src/Support/.*
+    # Validation rules of the settings page and of the `translation` field.
+    - name: Rules
+      collectors:
+        - type: directory
+          value: src/Rules/.*
+    # What Statamic and Laravel call: actions, filters, listeners, tags, middleware,
+    # view composers, the sitemap callable and the settings page.
+    - name: Integration
+      collectors:
+        - type: directory
+          value: src/(Actions|Scopes|Listeners|Tags|Http|View|Sitemap)/.*
+        - type: classNameRegex
+          value: '#^Isapp\\LanguageRegistry\\SettingsBlueprint$#'
+    - name: Facades
+      collectors:
+        - type: directory
+          value: src/Facades/.*
+    # The test helper for sites.
+    - name: Testing
+      collectors:
+        - type: directory
+          value: src/Testing/.*
+    - name: Provider
+      collectors:
+        - type: classNameRegex
+          value: '#^Isapp\\LanguageRegistry\\ServiceProvider$#'
+  ruleset:
+    Enums: ~
+    Data:
+      - Enums
+    Core:
+      - Data
+      - Enums
+    Rules:
+      - Core
+    Integration:
+      - Core
+      - Data
+      - Enums
+      - Rules
+    Facades:
+      - Core
+      - Data
+    Testing:
+      - Core
+    Provider:
+      - Core
+      - Data
+      - Enums
+      - Integration
