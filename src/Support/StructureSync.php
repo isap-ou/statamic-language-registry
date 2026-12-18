@@ -40,26 +40,34 @@ class StructureSync
             return;
         }
 
+        $baseTree = ($base instanceof NavContract ? $base : $base->structure())->in(Site::default()->handle())?->tree() ?? [];
+
+        $twins->each(fn (CollectionContract|NavContract $twin, string $language) => $this->applyTo($baseTree, $twin, $language));
+    }
+
+    /**
+     * Mirrors the base tree into one twin and saves the twin tree when its order changes.
+     *
+     * @param  list<array<string, mixed>>  $baseTree
+     */
+    private function applyTo(array $baseTree, CollectionContract|NavContract $twin, string $language): void
+    {
         $site = Site::default()->handle();
-        $navigation = $base instanceof NavContract;
-        $baseTree = ($navigation ? $base : $base->structure())->in($site)?->tree() ?? [];
+        $navigation = $twin instanceof NavContract;
+        $structure = $navigation ? $twin : $twin->structure();
+        $tree = $structure->in($site) ?? $structure->makeTree($site);
+        $root = $structure->expectsRoot() ? ($tree->tree()[0]['entry'] ?? null) : null;
+        $mirrored = $this->mirror->mirror(
+            $baseTree,
+            $tree->tree(),
+            $language,
+            $navigation ? TreeKind::Navigation : TreeKind::Collection,
+            $root === null ? null : (string) $root,
+            $navigation ? null : $twin->handle(),
+        );
 
-        foreach ($twins as $language => $twin) {
-            $structure = $twin instanceof NavContract ? $twin : $twin->structure();
-            $tree = $structure->in($site) ?? $structure->makeTree($site);
-            $root = $structure->expectsRoot() ? ($tree->tree()[0]['entry'] ?? null) : null;
-            $mirrored = $this->mirror->mirror(
-                $baseTree,
-                $tree->tree(),
-                $language,
-                $navigation ? TreeKind::Navigation : TreeKind::Collection,
-                $root === null ? null : (string) $root,
-                $navigation ? null : $twin->handle(),
-            );
-
-            if ($mirrored !== $tree->tree()) {
-                $tree->tree($mirrored)->save();
-            }
+        if ($mirrored !== $tree->tree()) {
+            $tree->tree($mirrored)->save();
         }
     }
 

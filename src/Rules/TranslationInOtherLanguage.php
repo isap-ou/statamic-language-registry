@@ -38,21 +38,41 @@ class TranslationInOtherLanguage implements ValidationRule
             return;
         }
 
-        $handles = app(Handles::class);
+        $error = $this->error($targetId);
+
+        if ($error !== null) {
+            $fail(__($error));
+        }
+    }
+
+    /**
+     * The message key for a link to this target, or null when the link is allowed.
+     */
+    private function error(string $targetId): ?string
+    {
         $translations = app(Translations::class);
-        $self = $this->id !== null ? Entry::find($this->id) : null;
-        $own = $self !== null ? $translations->of($self) : $handles->collectionLanguage((string) $this->collection);
         $target = Entry::find($targetId);
         $theirs = $target !== null ? $translations->of($target) : null;
 
         if ($target !== null && $theirs === null) {
-            $fail(__('language-registry::validation.translation_needs_language'));
-
-            return;
+            return 'language-registry::validation.translation_needs_language';
         }
 
-        if ($targetId === $this->id || ($own !== null && $own === $theirs)) {
-            $fail(__('language-registry::validation.translation_in_other_language'));
-        }
+        $own = $this->ownLanguage($translations);
+
+        return $targetId === $this->id || ($own !== null && $own === $theirs)
+            ? 'language-registry::validation.translation_in_other_language'
+            : null;
+    }
+
+    /**
+     * The language of the entry that is saved: of the entry itself, or of its
+     * collection on create.
+     */
+    private function ownLanguage(Translations $translations): ?string
+    {
+        $self = $this->id !== null ? Entry::find($this->id) : null;
+
+        return $self !== null ? $translations->of($self) : app(Handles::class)->collectionLanguage((string) $this->collection);
     }
 }
