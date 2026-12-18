@@ -9,4 +9,6 @@ return [
     'prefix_taken' => 'Префикс [:prefix] использован дважды.',
     'translation_needs_language' => 'Перевод должен быть страницей одного из языков реестра.',
     'translation_needs_edit_right' => 'Вы не можете редактировать [:title], а эта ссылка меняет там ссылку перевода.',
+    'translation_one_per_language' => 'У страницы один перевод на каждый язык.',
+    'translation_links_default_language' => 'Перевод ссылается на одну страницу на основном языке.',
 ];

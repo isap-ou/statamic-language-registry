@@ -9,6 +9,7 @@ use Isapp\LanguageRegistry\Support\TwinRoutes;
 use Isapp\LanguageRegistry\Tests\Concerns\BuildsLanguageContent;
 use Isapp\LanguageRegistry\Tests\Concerns\MakesEditors;
 use Isapp\LanguageRegistry\Tests\TestCase;
+use Isapp\LanguageRegistry\Translations;
 use Statamic\Contracts\Entries\Entry as EntryContract;
 use Statamic\Facades\Blueprint;
 use Statamic\Facades\Collection;
@@ -206,6 +207,43 @@ class CreateTranslationActionTest extends TestCase
         $this->assertSame('cases_be', Entry::find(Entry::find($case->id())->get('translation'))->collectionHandle());
     }
 
+    public function test_after_the_first_copy_the_action_offers_the_missing_language_only(): void
+    {
+        $this->buildSite();
+        $this->addBelarusian();
+        $case = $this->makeCase('cases', 'group');
+
+        $this->app->make(CreateTranslation::class)->items(collect([$case]))->run(collect([$case]), ['language' => 'ru']);
+        $case = Entry::find($case->id());
+        $action = $this->app->make(CreateTranslation::class)->items(collect([$case]));
+
+        $this->assertTrue($action->visibleTo($case));
+        $this->assertCount(0, $action->fields()->all());
+        $action->run(collect([$case]), []);
+
+        $group = $this->app->make(Translations::class)->group(Entry::find($case->id()));
+        $this->assertSame(['uk', 'ru', 'be'], $group->keys()->all());
+        $this->assertFalse($this->app->make(CreateTranslation::class)->visibleTo(Entry::find($case->id())));
+    }
+
+    public function test_a_bulk_run_skips_an_entry_that_has_the_chosen_language(): void
+    {
+        $this->buildSite();
+        $this->addBelarusian();
+        $linked = $this->makeCase('cases', 'linked');
+        $ru = $this->makeCase('cases_ru', 'linked');
+        $this->link($linked, $ru);
+        $alone = $this->makeCase('cases', 'alone');
+        $items = collect([$linked, $alone]);
+        $action = $this->app->make(CreateTranslation::class)->items($items);
+
+        $this->assertSame(['ru' => 'Русский', 'be' => 'Беларуская'], $action->fields()->all()['language']->get('options'));
+        $action->run($items, ['language' => 'ru']);
+
+        $this->assertSame($ru->id(), Entry::find($linked->id())->get('translation'));
+        $this->assertSame('cases_ru', Entry::find(Entry::find($alone->id())->get('translation'))->collectionHandle());
+    }
+
     public function test_one_entry_redirects_to_the_copy(): void
     {
         $this->buildSite();
@@ -270,7 +308,7 @@ class CreateTranslationActionTest extends TestCase
 
         $this->assertCount(0, $action->fields()->all());
 
-        $action->run(collect([$case]), ['language' => 'be']);
+        $action->run(collect([$case]), []);
 
         $this->assertSame('cases_ru', Entry::find(Entry::find($case->id())->get('translation'))->collectionHandle());
     }

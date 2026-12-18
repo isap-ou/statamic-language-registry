@@ -109,9 +109,6 @@ class EntryReferences
             return $id;
         }
 
-        $translationId = $this->translations->translationId($entry);
-        $translation = $translationId === null ? null : Entries::find($translationId);
-
-        return $translation instanceof Entry && $this->translations->of($translation) === $language ? $translation->id() : null;
+        return $this->translations->group($entry)->get($language)?->id();
     }
 }

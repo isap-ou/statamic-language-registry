@@ -4,14 +4,16 @@ namespace Isapp\LanguageRegistry\Scopes;
 
 use Isapp\LanguageRegistry\Enums\TranslationState;
 use Isapp\LanguageRegistry\Handles;
+use Isapp\LanguageRegistry\Support\MissingLanguages;
 use Isapp\LanguageRegistry\Translations;
+use Statamic\Contracts\Entries\Entry as EntryContract;
 use Statamic\Facades\Entry;
 use Statamic\Query\Scopes\Filter;
 
 /**
  * The filter "Translation" in the entry listing of a paired collection:
- * - `missing`: entries without a translation (no link);
- * - `draft`: entries linked to a translation that is not live yet.
+ * - `missing`: entries whose translation group lacks a language with a twin collection;
+ * - `draft`: entries with every language, where a translation is not live yet.
  *
  * Select all in `missing` → "Create translation" copies them at once.
  *
@@ -24,6 +26,7 @@ class Untranslated extends Filter
     public function __construct(
         private readonly Handles $handles,
         private readonly Translations $translations,
+        private readonly MissingLanguages $missing,
     ) {}
 
     public static function title()
@@ -82,19 +85,18 @@ class Untranslated extends Filter
         return Entry::query()
             ->where('collection', $this->context['collection'] ?? null)
             ->get()
-            ->filter(fn ($entry): bool => match ($state) {
-                TranslationState::Missing => ! $this->isLinked($entry),
-                TranslationState::Draft => $this->isLinked($entry) && $this->translations->translationOf($entry) === null,
+            ->filter(fn (EntryContract $entry): bool => match ($state) {
+                TranslationState::Missing => $this->missing->of($entry) !== [],
+                TranslationState::Draft => $this->missing->of($entry) === [] && $this->hasDraftTranslation($entry),
             })
             ->map(fn ($entry): string => $entry->id())
             ->values()
             ->all();
     }
 
-    private function isLinked(mixed $entry): bool
+    private function hasDraftTranslation(EntryContract $entry): bool
     {
-        $id = $this->translations->translationId($entry);
-
-        return $id !== null && Entry::find($id) !== null;
+        return $this->translations->group($entry)
+            ->contains(fn (EntryContract $member): bool => $member->id() !== $entry->id() && ! $this->translations->isLive($member));
     }
 }

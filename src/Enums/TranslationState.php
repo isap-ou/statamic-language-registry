@@ -9,9 +9,9 @@ namespace Isapp\LanguageRegistry\Enums;
  */
 enum TranslationState: string
 {
-    /** The entry has no translation link. */
+    /** The translation group of the entry lacks a language. */
     case Missing = 'missing';
 
-    /** The entry links a translation that is not live yet. */
+    /** The group has every language, and a translation is not live yet. */
     case Draft = 'draft';
 }

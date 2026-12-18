@@ -6,7 +6,6 @@ use Isapp\LanguageRegistry\Tests\Concerns\BuildsLanguageContent;
 use Isapp\LanguageRegistry\Tests\Concerns\MakesEditors;
 use Isapp\LanguageRegistry\Tests\TestCase;
 use Statamic\Contracts\Entries\Entry as EntryContract;
-use Statamic\Facades\Collection;
 
 /**
  * A CP save may change the link of another entry only with the edit right on that
@@ -47,20 +46,27 @@ class TranslationRightsTest extends TestCase
         $this->assertNotNull($this->errors($this->fresh($uk), null));
     }
 
-    public function test_an_editor_cannot_take_a_target_from_a_partner_they_may_not_edit(): void
+    public function test_a_twin_that_joins_a_group_needs_no_right_on_the_other_twins(): void
     {
-        Collection::make('cases_be')->routes('be/cases/{slug}')->save();
-        $this->changeSettings([
-            'languages' => [...static::settings()['languages'], ['key' => 'be', 'name' => 'Беларуская', 'prefix' => 'be']],
-            'collection_pairs' => [...static::settings()['collection_pairs'], ['base' => 'cases', 'language' => 'be']],
-        ]);
+        $this->addBelarusian();
         $uk = $this->makeCase('cases', 'uk-a');
         $ru = $this->makeCase('cases_ru', 'ru-a');
         $be = $this->makeCase('cases_be', 'be-a');
         $this->link($uk, $ru);
         $this->actingAs($this->editor(['edit cases_be entries', 'edit cases entries']));
 
-        $errors = $this->errors($be, [$uk->id()]);
+        $this->assertNull($this->errors($be, [$uk->id()]));
+    }
+
+    public function test_an_editor_cannot_replace_a_twin_they_may_not_edit(): void
+    {
+        $uk = $this->makeCase('cases', 'uk-a');
+        $ru = $this->makeCase('cases_ru', 'ru-a');
+        $this->link($uk, $ru);
+        $other = $this->makeCase('cases', 'uk-b');
+        $this->actingAs($this->editor(['edit cases entries']));
+
+        $errors = $this->errors($other, [$ru->id()]);
 
         $this->assertNotNull($errors);
         $this->assertStringContainsString('Case ru-a', $errors);

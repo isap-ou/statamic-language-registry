@@ -27,10 +27,10 @@ class StructureMirror
     public function twinId(string $entryId, string $language): ?string
     {
         $entry = Entry::find($entryId);
-        $twinId = $entry === null ? null : $this->translations->translationId($entry);
-        $twin = $twinId === null ? null : Entry::find($twinId);
 
-        return $twin !== null && $this->translations->of($twin) === $language ? $twin->id() : null;
+        $twin = $entry === null ? null : $this->translations->group($entry)->get($language);
+
+        return $twin !== null && $twin->id() !== $entryId ? $twin->id() : null;
     }
 
     /**

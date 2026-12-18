@@ -58,56 +58,106 @@ class Translations
     }
 
     /**
-     * The ID the entry's `translation` field stores, or null.
+     * The IDs the entry's `translation` field stores. A default-language entry lists one
+     * entry per other language; an entry of another language links its default-language
+     * entry. A string and a list both count.
+     *
+     * @return list<string>
+     */
+    public function translationIds(mixed $entry): array
+    {
+        return collect($this->entry($entry)?->get('translation'))
+            ->filter(fn (mixed $id): bool => is_string($id) && $id !== '')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The first ID the entry's `translation` field stores, or null.
      */
     public function translationId(mixed $entry): ?string
     {
-        $value = collect($this->entry($entry)?->get('translation'))->first();
-
-        return is_string($value) && $value !== '' ? $value : null;
+        return $this->translationIds($entry)[0] ?? null;
     }
 
     /**
-     * The linked entry in the other language, but only when it is published, has a
-     * URL, and really is in another language. Anything else gives null, so no caller
-     * can link to a draft or to a same-language page.
+     * The translation group of an entry, keyed by language, in any status: the entry
+     * itself, its default-language entry and the entries that one lists. One entry per
+     * language: the entry itself wins, then the default-language entry, then the list
+     * order. An entry without a language is left out.
+     *
+     * @return Collection<string, Entry>
+     */
+    public function group(mixed $entry): Collection
+    {
+        $entry = $this->entry($entry);
+        $own = $entry === null ? null : $this->of($entry);
+
+        if ($own === null) {
+            return collect();
+        }
+
+        $anchor = $this->languages->isDefault($own) ? $entry : $this->linked($entry)->first();
+        $members = collect([$entry]);
+
+        if ($anchor !== null) {
+            $members = $members->push($anchor)->merge($this->languages->isDefault($this->of($anchor) ?? '') ? $this->linked($anchor) : []);
+        }
+
+        return $members
+            ->map(fn (Entry $member): array => [$this->of($member), $member])
+            ->filter(fn (array $member): bool => $member[0] !== null)
+            ->unique(fn (array $member): string => (string) $member[0])
+            ->mapWithKeys(fn (array $member): array => [$member[0] => $member[1]]);
+    }
+
+    /**
+     * The live member of the entry's group in a language, other than the entry itself.
+     * For a member in any status, ask group().
+     */
+    public function translationIn(mixed $entry, string $language): ?Entry
+    {
+        $member = $this->group($entry)->get($language);
+
+        return $member !== null && $member->id() !== $this->entry($entry)?->id() && $this->isLive($member) ? $member : null;
+    }
+
+    /**
+     * The live translation in the first other language that has one.
+     *
+     * @deprecated 1.1.0 With three or more languages, ask translationIn() per language.
      */
     public function translationOf(mixed $entry): ?Entry
     {
-        $id = $this->translationId($entry);
-        $target = $id === null ? null : Entries::find($id);
-
-        if (! $target instanceof Entry || ! $this->isLive($target)) {
-            return null;
-        }
-
         $own = $this->of($entry);
-        $theirs = $this->of($target);
 
-        return $own !== null && $theirs !== null && $own !== $theirs ? $target : null;
+        return $own === null ? null : collect($this->languages->others($own))
+            ->map(fn (string $language): ?Entry => $this->translationIn($entry, $language))
+            ->filter()
+            ->first();
     }
 
     /**
-     * Hreflang alternates for an entry: itself, its published translation, and
-     * `x-default` (the default-language member of the pair). Empty when the entry is
-     * not live (a draft or preview) or has no published translation: a lone
-     * self-reference adds nothing.
+     * Hreflang alternates for an entry: every live member of its group, and `x-default`
+     * (the default-language member). Empty when the entry is not live (a draft or
+     * preview), when no other member is live, or when the default-language member is not
+     * live: a lone self-reference adds nothing.
      *
      * @return Collection<int, AlternateData>
      */
     public function alternates(mixed $entry): Collection
     {
         $entry = $this->entry($entry);
-        $pair = $this->translationOf($entry);
-        $own = $this->of($entry);
 
-        if ($entry === null || $pair === null || $own === null || ! $this->isLive($entry)) {
+        if ($entry === null || ! $this->isLive($entry)) {
             return collect();
         }
 
-        $default = $this->languages->default();
-        $urls = collect([$own => $entry->absoluteUrl(), $this->of($pair) => $pair->absoluteUrl()])
+        $urls = $this->group($entry)
+            ->filter(fn (Entry $member): bool => $this->isLive($member))
+            ->map(fn (Entry $member): mixed => $member->absoluteUrl())
             ->filter(fn (mixed $url): bool => is_string($url) && $url !== '');
+        $default = $this->languages->default();
 
         $alternates = $this->languages->settings()->languages
             ->filter(fn (LanguageData $language): bool => $urls->has($language->code))
@@ -124,7 +174,9 @@ class Translations
     /**
      * Where the language switcher of a page goes: the published translation of the
      * entry, else the home of the other language. Null while that home is not live:
-     * the switcher is hidden then. The registry assumes two languages: "the other" is the first of others().
+     * the switcher is hidden then. "The other" is the first of others().
+     *
+     * @deprecated 1.1.0 With three or more languages, use the `language_switcher` tag.
      */
     public function switchUrl(mixed $entry = null): ?string
     {
@@ -172,6 +224,19 @@ class Translations
     public function isLive(Entry $entry): bool
     {
         return $entry->status() === 'published' && $entry->url() !== null;
+    }
+
+    /**
+     * The entries the `translation` field of the entry stores, without missing ones.
+     *
+     * @return Collection<int, Entry>
+     */
+    private function linked(Entry $entry): Collection
+    {
+        return collect($this->translationIds($entry))
+            ->map(fn (string $id): mixed => Entries::find($id))
+            ->filter(fn (mixed $linked): bool => $linked instanceof Entry)
+            ->values();
     }
 
     /**
