@@ -41,9 +41,9 @@ Open **Tools → Addons → Language Registry → Settings**. The page needs the
 
 ## Work with translations
 
-- **Create translation.** In the entry listing or on an entry, run the action "Create translation". The copy is a draft in the twin collection, with the same data and slug. Both entries link each other. The copy of the home becomes the root of the twin tree; a child goes under the twin of its parent. With more than one other language, pick the language.
+- **Create translation.** In the entry listing or on an entry, run the action "Create translation". The copy is a draft in the twin collection, with the same data and slug. Both entries link each other. The copy of the home becomes the root of the twin tree; a child goes under the twin of its parent. With more than one other language, pick the language. The action needs the right to edit the entry and to create entries in the twin collection.
 - **Translation filter.** Filter the listing by "No translation", select all and run "Create translation" once.
-- **Link by hand.** Pick the twin in the `translation` field of one entry and save. The addon writes the link back to the other entry. A copy made by "Duplicate" gets no link.
+- **Link by hand.** Pick the twin in the `translation` field of one entry and save. The addon writes the link back to the other entry. A copy made by "Duplicate" gets no link. The editor needs the right to edit every entry whose link changes: the twin, and an old partner that loses its link.
 - **Apply structure.** In the list of collections or navigations, run "Apply structure to other languages" on the default-language one. Each twin tree takes the order of the base tree. A page without a translation is skipped and its children move up. Pages that only the other language has stay at the end. With the toggle "Apply the structure automatically", each save of a base tree does the same.
 
 Hreflang and the switcher show a translation only while both entries are published.

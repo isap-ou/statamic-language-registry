@@ -58,12 +58,13 @@ class CreateTranslation extends Action
     }
 
     /**
-     * The user may view the source entry and create entries in the collection of at
-     * least one language that the action offers. run() checks the chosen language.
+     * The user may edit the source entry (the copy links back into it) and create
+     * entries in the collection of at least one language that the action offers. run()
+     * checks the chosen language.
      */
     public function authorize($user, $item)
     {
-        return $user->can('view', $item)
+        return $user->can('edit', $item)
             && $this->targetLanguages($item)->contains(fn (string $language): bool => $this->mayCreate($user, $item, $language));
     }
 

@@ -94,6 +94,7 @@ share_globals:
 ## Link translations
 
 - In the CP, the action "Create translation" copies an entry as a draft into the twin collection and links both entries. The filter "Translation" → "No translation" lists the entries without a link.
+- A CP save of a link needs the right to edit every entry whose link changes (the twin, an old partner). "Create translation" needs the right to edit the entry and to create entries in the twin collection. Code without a current user is not checked.
 - Set the `translation` field on one entry and save it. The listener `SyncTranslationLink` writes the back link and frees the old partners.
 - Do not write the back link yourself. Do not set the field on both sides in a migration or a seeder: save one side with `save()`, not `saveQuietly()`, so the listener runs.
 - The rule `TranslationInOtherLanguage` blocks the entry itself and an entry in the same language.

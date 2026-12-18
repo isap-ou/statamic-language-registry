@@ -8,4 +8,5 @@ return [
     'prefix' => 'The language [:key] needs a prefix of a-z, 0-9, - and _.',
     'prefix_taken' => 'The prefix [:prefix] is used twice.',
     'translation_needs_language' => 'The translation must be a page of a language of the registry.',
+    'translation_needs_edit_right' => 'You may not edit [:title], and this link changes its translation link.',
 ];

@@ -5,11 +5,21 @@ namespace Isapp\LanguageRegistry\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Isapp\LanguageRegistry\Handles;
+use Isapp\LanguageRegistry\Support\LinkChanges;
 use Isapp\LanguageRegistry\Translations;
+use Statamic\Contracts\Entries\Entry as EntryContract;
 use Statamic\Facades\Entry;
+use Statamic\Facades\User;
 
 /**
- * Blocks a `translation` link to the entry itself or to an entry in the same language.
+ * Blocks a `translation` link to the entry itself, to an entry in the same language
+ * and to an entry without a language. With a current user, it also blocks a save that
+ * changes the link of another entry (the target, the old partner of the target, an
+ * old partner of this entry: Support\LinkChanges) that the user may not edit. A save
+ * without a user (code, import) is trusted.
+ *
+ * The rule is implicit, so it also runs for a cleared field: Statamic adds `nullable`,
+ * which skips other rules for null, and a cleared link frees the old partner.
  *
  * Used by the fieldset `language-registry::translation` as
  * `new \Isapp\LanguageRegistry\Rules\TranslationInOtherLanguage({collection}, {id})`. Statamic fills the
@@ -18,10 +28,15 @@ use Statamic\Facades\Entry;
  * for another language's home (the `/ru` entry). This rule closes that gap.
  *
  * Statamic builds the rule with `new` and the placeholder values, not with the
- * container, so it takes Handles and Translations from the container itself.
+ * container, so it takes Handles, Translations and LinkChanges from the container itself.
  */
 class TranslationInOtherLanguage implements ValidationRule
 {
+    /**
+     * Read by Laravel's InvokableValidationRule::make(): the rule runs for an empty value too.
+     */
+    public bool $implicit = true;
+
     public function __construct(
         private readonly ?string $collection = null,
         private readonly ?string $id = null,
@@ -33,16 +48,38 @@ class TranslationInOtherLanguage implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         $targetId = is_array($value) ? ($value[0] ?? null) : $value;
-
-        if (! is_string($targetId) || $targetId === '') {
-            return;
-        }
-
-        $error = $this->error($targetId);
+        $targetId = is_string($targetId) && $targetId !== '' ? $targetId : null;
+        $error = $targetId === null ? null : $this->error($targetId);
 
         if ($error !== null) {
             $fail(__($error));
+
+            return;
         }
+
+        $denied = $this->deniedEntry($targetId);
+
+        if ($denied !== null) {
+            $fail(__('language-registry::validation.translation_needs_edit_right', ['title' => $denied->get('title') ?? $denied->id()]));
+        }
+    }
+
+    /**
+     * The first entry that this save changes and the current user may not edit, or null.
+     */
+    private function deniedEntry(?string $targetId): ?EntryContract
+    {
+        $user = User::current();
+
+        if ($user === null) {
+            return null;
+        }
+
+        $target = $targetId === null ? null : Entry::find($targetId);
+
+        return app(LinkChanges::class)
+            ->changedBy($this->id, $target)
+            ->first(fn (EntryContract $entry): bool => ! $user->can('edit', $entry));
     }
 
     /**
