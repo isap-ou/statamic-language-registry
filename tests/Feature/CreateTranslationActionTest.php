@@ -4,17 +4,15 @@ namespace Isapp\LanguageRegistry\Tests\Feature;
 
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Str;
 use Isapp\LanguageRegistry\Actions\CreateTranslation;
 use Isapp\LanguageRegistry\Support\TwinRoutes;
 use Isapp\LanguageRegistry\Tests\Concerns\BuildsLanguageContent;
+use Isapp\LanguageRegistry\Tests\Concerns\MakesEditors;
 use Isapp\LanguageRegistry\Tests\TestCase;
-use Statamic\Contracts\Auth\User as UserContract;
 use Statamic\Contracts\Entries\Entry as EntryContract;
 use Statamic\Facades\Blueprint;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
-use Statamic\Facades\Role;
 use Statamic\Facades\User;
 
 /**
@@ -23,6 +21,7 @@ use Statamic\Facades\User;
 class CreateTranslationActionTest extends TestCase
 {
     use BuildsLanguageContent;
+    use MakesEditors;
 
     private string $blueprints;
 
@@ -182,22 +181,23 @@ class CreateTranslationActionTest extends TestCase
         $this->assertFalse($action->redirect($cases, []));
     }
 
-    public function test_the_action_needs_view_rights_on_the_source_and_create_rights_in_the_twin(): void
+    public function test_the_action_needs_edit_rights_on_the_source_and_create_rights_in_the_twin(): void
     {
         $this->buildSite();
         $case = $this->makeCase('cases', 'five');
         $action = $this->app->make(CreateTranslation::class);
 
-        $this->assertTrue($action->authorize($this->editor(['view cases entries', 'create cases_ru entries']), $case));
+        $this->assertTrue($action->authorize($this->editor(['edit cases entries', 'create cases_ru entries']), $case));
+        $this->assertFalse($action->authorize($this->editor(['view cases entries', 'create cases_ru entries']), $case));
         $this->assertFalse($action->authorize($this->editor(['create cases_ru entries']), $case));
-        $this->assertFalse($action->authorize($this->editor(['view cases entries', 'create cases entries']), $case));
+        $this->assertFalse($action->authorize($this->editor(['edit cases entries', 'create cases entries']), $case));
     }
 
     public function test_run_refuses_a_chosen_language_the_user_may_not_create_in(): void
     {
         $this->withTwoOtherLanguages();
         $case = $this->makeCase('cases', 'six');
-        $this->actingAs($this->editor(['view cases entries', 'create cases_ru entries']));
+        $this->actingAs($this->editor(['edit cases entries', 'create cases_ru entries']));
         $action = $this->app->make(CreateTranslation::class)->items(collect([$case]));
 
         $this->assertTrue($action->authorize(User::current(), $case));
@@ -253,22 +253,6 @@ class CreateTranslationActionTest extends TestCase
             'languages' => [...static::settings()['languages'], ['key' => 'be', 'name' => 'Беларуская', 'prefix' => 'be']],
             'collection_pairs' => [...static::settings()['collection_pairs'], ['base' => 'cases', 'language' => 'be']],
         ]);
-    }
-
-    /**
-     * A user who is not a super user, with a role that has these permissions. The role
-     * file goes to the temporary folder and is deleted after the test.
-     *
-     * @param  list<string>  $permissions
-     */
-    private function editor(array $permissions): UserContract
-    {
-        $roles = (string) tempnam(sys_get_temp_dir(), 'roles');
-        $this->beforeApplicationDestroyed(fn () => File::delete($roles));
-        Role::path($roles);
-        Role::make('editor')->permissions(['access cp', ...$permissions])->save();
-
-        return User::make()->email(Str::random(8).'@example.com')->assignRole('editor')->save();
     }
 
     private function translate(EntryContract $entry): EntryContract

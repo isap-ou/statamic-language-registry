@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Isapp\LanguageRegistry\Handles;
 use Isapp\LanguageRegistry\Languages;
+use Isapp\LanguageRegistry\Support\LinkChanges;
 use Isapp\LanguageRegistry\Translations;
 use Statamic\Contracts\Entries\Entry;
 use Statamic\Events\EntryDeleted;
@@ -25,7 +26,9 @@ use Statamic\StaticCaching\Invalidator;
  *   change from D to B, or a cleared field, leaves no one-way link behind.
  * - A link to an entry in the same language writes no back link and is logged; A's
  *   old partner is still freed. The field's validation rule
- *   (Rules\TranslationInOtherLanguage) blocks such a link in the CP.
+ *   (Rules\TranslationInOtherLanguage) blocks such a link in the CP. It also blocks a
+ *   CP save that would change an entry the user may not edit (Support\LinkChanges
+ *   names the entries that this listener changes).
  * - A is already linked both ways: the partner's cached page is invalidated, because
  *   A may have been published or unpublished.
  * - A is deleted: its partner loses its link (handleDeleted()).
@@ -50,6 +53,7 @@ class SyncTranslationLink
         private readonly Handles $handles,
         private readonly Translations $translations,
         private readonly Invalidator $invalidator,
+        private readonly LinkChanges $changes,
     ) {}
 
     public function handle(EntrySaved $event): void
@@ -64,7 +68,7 @@ class SyncTranslationLink
 
         $target = $this->target($entry);
 
-        foreach ($this->entriesLinkingTo($entry) as $stale) {
+        foreach ($this->changes->linkingTo((string) $entry->id()) as $stale) {
             if ($target === null || $stale->id() !== $target->id()) {
                 $this->unlink($stale, "its partner [{$entry->id()}] now links elsewhere");
             }
@@ -112,7 +116,7 @@ class SyncTranslationLink
             return;
         }
 
-        foreach ($this->entriesLinkingTo($entry) as $partner) {
+        foreach ($this->changes->linkingTo((string) $entry->id()) as $partner) {
             $this->unlink($partner, "its partner [{$entry->id()}] was deleted");
         }
 
@@ -226,18 +230,6 @@ class SyncTranslationLink
         }
 
         return $target;
-    }
-
-    /**
-     * @return iterable<Entry>
-     */
-    private function entriesLinkingTo(Entry $entry): iterable
-    {
-        return Entries::query()
-            ->whereIn('collection', $this->handles->routableCollections())
-            ->where('translation', $entry->id())
-            ->get()
-            ->reject(fn (Entry $other): bool => $other->id() === $entry->id());
     }
 
     private function unlink(Entry $entry, string $reason): void
