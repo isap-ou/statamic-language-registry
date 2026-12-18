@@ -1,0 +1,15 @@
+title: Translation
+fields:
+  -
+    handle: translation
+    field:
+      type: entries
+      display: Translation
+      instructions: 'The same page in the other language. Set it on one page only: the other page gets the link back when this one is saved. It sends hreflang and the language switcher only while both pages are published.'
+      max_items: 1
+      mode: default
+      create: false
+      duplicate: false
+      collections: []
+      validate:
+        - 'new \Isapp\LanguageRegistry\Rules\TranslationInOtherLanguage({collection}, {id})'

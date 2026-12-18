@@ -1,0 +1,12 @@
+{
+    "private": true,
+    "description": "Dev tools of isapp/statamic-language-registry: Prettier for the Blade views.",
+    "scripts": {
+        "format": "prettier --write \"resources/views/**/*.blade.php\"",
+        "format:check": "prettier --check \"resources/views/**/*.blade.php\""
+    },
+    "devDependencies": {
+        "@shufo/prettier-plugin-blade": "^1.16.3",
+        "prettier": "^3.10.3"
+    }
+}

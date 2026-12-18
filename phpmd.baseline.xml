@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<phpmd-baseline>
+  <violation rule="PHPMD\Rule\Design\ExcessiveParameterList" file="src/Data/SettingsData.php" method="__construct"/>
+  <violation rule="PHPMD\Rule\Design\CouplingBetweenObjects" file="src/Listeners/CreateLanguageTwins.php"/>
+  <violation rule="PHPMD\Rule\Design\CouplingBetweenObjects" file="src/ServiceProvider.php"/>
+</phpmd-baseline>

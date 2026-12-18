@@ -1,0 +1,13 @@
+/vendor
+.phpunit.cache
+.phpunit.result.cache
+composer.lock
+phpunit.xml
+/build
+/tests/__fixtures__/dev-null/*
+!/tests/__fixtures__/dev-null/.gitkeep
+/.idea
+.deptrac.cache
+.phpmd.result-cache.php
+/node_modules
+package-lock.json
