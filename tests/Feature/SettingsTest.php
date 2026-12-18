@@ -2,6 +2,7 @@
 
 namespace Isapp\LanguageRegistry\Tests\Feature;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Isapp\LanguageRegistry\Data\LanguageData;
@@ -175,6 +176,22 @@ class SettingsTest extends TestCase
         $this->assertSame('Ukrainian (uk)', $fields['key']['options']['uk']);
         $this->assertSame('Portuguese (Brazil) (pt-BR)', $fields['hreflang']['options']['pt-BR']);
         $this->assertSame([], collect($fields['key']['options'])->filter(fn (string $label): bool => str_contains($label, '::'))->all());
+    }
+
+    public function test_the_og_locales_come_from_intl_when_the_system_lists_none(): void
+    {
+        if (! class_exists(\ResourceBundle::class)) {
+            $this->markTestSkipped('The intl extension is not loaded.');
+        }
+
+        // A Docker image without system locales: `locale -a` gives only C and POSIX.
+        Cache::forever('statamic.dictionaries.locales', []);
+
+        $fields = collect($this->app->make(SettingsBlueprint::class)->contents()['tabs']['languages']['sections'][0]['fields'][0]['field']['fields'])
+            ->mapWithKeys(fn (array $field): array => [$field['handle'] => $field['field']]);
+
+        $this->assertSame('uk_UA', $fields['og']['options']['uk_UA'] ?? null);
+        $this->assertArrayNotHasKey('uk', $fields['og']['options']);
     }
 
     public function test_the_settings_page_needs_at_least_one_language(): void

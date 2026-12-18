@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\View;
 use Isapp\LanguageRegistry\Data\LanguageData;
 use Isapp\LanguageRegistry\Enums\ChangeFrequency;
 use Isapp\LanguageRegistry\Rules\LanguageRows;
+use ResourceBundle;
 use Statamic\Facades\Dictionary;
 use Statamic\Facades\GlobalSet;
 use Statamic\Rules\Handle;
@@ -310,13 +311,24 @@ class SettingsBlueprint
     }
 
     /**
-     * The locales of the server, from Statamic's `locales` dictionary (`uk_UA`).
+     * The locales of the server, from Statamic's `locales` dictionary (`uk_UA`); when the
+     * server lists none, the locales of ICU (the intl extension).
      *
      * @return array<string, string>
      */
     private function ogLocales(): array
     {
-        return Dictionary::find('locales')->options();
+        $options = Dictionary::find('locales')->options();
+
+        if ($options !== [] || ! class_exists(ResourceBundle::class)) {
+            return $options;
+        }
+
+        // A Docker image often has no system locales, so Statamic lists none: ask ICU.
+        return collect(ResourceBundle::getLocales(''))
+            ->filter(fn (string $locale): bool => preg_match('/^[a-z]{2,3}_[A-Z]{2}$/', $locale) === 1)
+            ->mapWithKeys(fn (string $locale): array => [$locale => $locale])
+            ->all();
     }
 
     /**
