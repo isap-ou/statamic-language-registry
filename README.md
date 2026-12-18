@@ -99,7 +99,7 @@ A Statamic form posts to `/!/forms/{form}`, outside the language prefix. The pos
 
 ## Static cache
 
-Every page without a published translation links the home of the other language in its switcher. So the listener flushes the whole static cache when the home of a language goes live, stops being live or is deleted. When an entry of a pair changes or goes live by its date, the listener invalidates the page of its partner.
+Every page without a published translation links the home of the other language in its switcher. So the listener flushes the whole static cache when the home of a language goes live, stops being live or is deleted. When an entry changes or goes live by its date, the listener invalidates the other pages of its group in the static cache.
 
 ## Sitemap (pecotamic/sitemap)
 

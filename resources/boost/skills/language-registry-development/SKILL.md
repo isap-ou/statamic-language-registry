@@ -95,9 +95,9 @@ share_globals:
 ## Link translations
 
 - In the CP, the action "Create translation" copies an entry as a draft into the twin collection and links both entries. Its `entries` fields point to the translations of the linked entries; an entry without a translation is left out. The action stays while the group lacks a language. The filter "Translation" → "No translation" lists the entries whose group lacks a language.
-- A CP save of a link needs the right to edit every entry whose link changes (the twin, an old partner). "Create translation" needs the right to edit the entry and to create entries in the twin collection. Code without a current user is not checked.
+- A CP save of a link needs the right to edit every entry whose link changes (the twins, an old page that loses its link). "Create translation" needs the right to edit the entry and to create entries in the twin collection. Code without a current user is not checked.
 - The translations of a page form a group. The default-language page lists one page per other language; each other page links the default-language page. With two languages the field holds one ID.
-- Set the `translation` field on one entry and save it. The listener `SyncTranslationLink` writes the back links and frees the old partners. A save of a twin with the default-language page adds the twin to that page's list and frees the old page of its language.
+- Set the `translation` field on one entry and save it. The listener `SyncTranslationLink` writes the back links and frees the old pages. A save of a twin with the default-language page adds the twin to that page's list and frees the old page of its language.
 - Do not write the back link yourself. Do not set the field on both sides in a migration or a seeder: save one side with `save()`, not `saveQuietly()`, so the listener runs.
 - The rule `TranslationInOtherLanguage` blocks the entry itself, an entry in the same language, two entries of one language on a default-language page, and on another page any target outside the default language.
 - Use `translationIn()` and `group()`. `translationOf()` and `switchUrl()` are deprecated: they see only the first other language.
@@ -167,7 +167,7 @@ A Statamic form posts to `/!/forms/{form}`, outside the language prefix. The add
 
 - `SetLanguage` runs in `statamic.web` right after Statamic's `Localize`, before the static cache. It also runs on Statamic's nocache route and takes the language from the posted page URL. `SetLanguageInWebGroup` is pushed to the end of `web` when the addon boots; middleware that another package pushes later runs after it.
 - Turn a group off with the `statamic_web` or `web` toggle. Do not set the locale in your own middleware.
-- The listener invalidates the cached page of the partner when an entry of a pair changes or goes live by its date.
+- The listener invalidates the other pages of the group in the static cache when an entry changes or goes live by its date.
 - The listener flushes the whole static cache when the home of a language goes live, stops being live or is deleted.
 
 ## Sitemap (pecotamic/sitemap)
