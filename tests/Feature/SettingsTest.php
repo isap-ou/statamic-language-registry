@@ -144,6 +144,34 @@ class SettingsTest extends TestCase
         ], $sections->flatMap(fn (array $section): array => array_column($section['fields'], 'handle'))->all());
     }
 
+    public function test_every_grid_takes_the_full_width_and_the_languages_offer_statamic_codes(): void
+    {
+        $fields = collect($this->app->make(SettingsBlueprint::class)->contents()['tabs'])
+            ->flatMap(fn (array $tab): array => $tab['sections'])
+            ->flatMap(fn (array $section): array => $section['fields'])
+            ->mapWithKeys(fn (array $field): array => [$field['handle'] => $field['field']]);
+        $grids = $fields->filter(fn (array $field): bool => $field['type'] === 'grid');
+        $languageFields = collect($fields['languages']['fields'])->mapWithKeys(fn (array $field): array => [$field['handle'] => $field['field']]);
+
+        $this->assertSame(['languages', 'collection_pairs', 'navigation_pairs', 'global_pairs', 'share_globals', 'sitemap_priorities'], $grids->keys()->all());
+        $this->assertTrue($grids->every(fn (array $grid): bool => ($grid['full_width_setting'] ?? false) === true));
+        $this->assertSame('table', $fields['languages']['mode']);
+        $this->assertNotContains('required', $fields['languages']['validate']);
+        $this->assertSame('select', $languageFields['key']['type']);
+        $this->assertTrue($languageFields['key']['taggable']);
+        $this->assertArrayHasKey('uk', $languageFields['key']['options']);
+        $this->assertArrayHasKey('pt-BR', $languageFields['hreflang']['options']);
+    }
+
+    public function test_the_settings_page_needs_at_least_one_language(): void
+    {
+        $this->actingAs(User::make()->email('admin@example.com')->makeSuper()->save());
+
+        $this->patchJson(cp_route('addons.settings.update', 'language-registry'), [...$this->submitted(), 'languages' => []])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['languages']);
+    }
+
     public function test_a_super_user_opens_and_saves_the_settings_page(): void
     {
         $this->actingAs(User::make()->email('admin@example.com')->makeSuper()->save());

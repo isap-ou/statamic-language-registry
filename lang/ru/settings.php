@@ -56,4 +56,7 @@ return [
     'section_sitemap_instructions' => 'Значения для аддона pecotamic/sitemap. Sitemap содержит страницы всех языков с их альтернативами.',
     'section_middleware' => 'Middleware',
     'section_middleware_instructions' => 'Где аддон устанавливает язык запроса.',
+    'add_language' => 'Добавить язык',
+    'empty_is_key' => 'Пусто: ключ.',
+    'empty_is_key_in_capitals' => 'Пусто: ключ заглавными буквами.',
 ];
