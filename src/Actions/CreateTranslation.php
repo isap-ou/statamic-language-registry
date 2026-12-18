@@ -7,8 +7,8 @@ use Illuminate\Support\Collection as Items;
 use Isapp\LanguageRegistry\Handles;
 use Isapp\LanguageRegistry\Languages;
 use Isapp\LanguageRegistry\Support\EntryReferences;
+use Isapp\LanguageRegistry\Support\MissingLanguages;
 use Isapp\LanguageRegistry\Support\TwinPlacement;
-use Isapp\LanguageRegistry\Translations;
 use Statamic\Actions\Action;
 use Statamic\Contracts\Entries\Collection as CollectionContract;
 use Statamic\Contracts\Entries\Entry;
@@ -24,9 +24,10 @@ use Statamic\Facades\User;
  * its language (EntryReferences); SyncTranslationLink then writes the link
  * back. In a structured twin, the copy of the root page (the home) becomes the root
  * when the twin has none; any other copy goes under the twin of its parent, or at the
- * end. It shows only for an entry of a paired collection without a link. For an entry
- * of the default language with more than one other language, the editor picks the
- * language. With one entry, the CP opens the copy.
+ * end. It shows for an entry of a paired collection while its translation group lacks
+ * a language with a twin collection (Support\MissingLanguages). When the selected
+ * entries lack more than one language, the editor picks one; a bulk run skips an entry
+ * that has the chosen language. With one entry, the CP opens the copy.
  *
  * @see docs/specs/language-registry.md (FR-13)
  */
@@ -40,9 +41,9 @@ class CreateTranslation extends Action
     public function __construct(
         private readonly Languages $languages,
         private readonly Handles $handles,
-        private readonly Translations $translations,
         private readonly TwinPlacement $placement,
         private readonly EntryReferences $references,
+        private readonly MissingLanguages $missing,
     ) {
         parent::__construct();
     }
@@ -56,8 +57,7 @@ class CreateTranslation extends Action
     {
         return $item instanceof Entry
             && $this->handles->isRoutable($item->collectionHandle())
-            && $this->translations->of($item) !== null
-            && ! $this->isLinked($item);
+            && $this->targetLanguages($item)->isNotEmpty();
     }
 
     /**
@@ -93,9 +93,8 @@ class CreateTranslation extends Action
         $this->created = [];
         $user = User::current();
         $copies = collect($items)
-            ->reject(fn (Entry $item): bool => $this->isLinked($item))
             ->map(fn (Entry $item): array => [$item, $this->targetLanguage($item, $values['language'] ?? null)])
-            ->filter(fn (array $copy): bool => $this->targetCollection(...$copy) !== null);
+            ->filter(fn (array $copy): bool => $copy[1] !== null && $this->targetCollection(...$copy) !== null);
 
         // authorize() knows only the item, not the chosen language. A run without a user
         // (site code, a command) is trusted.
@@ -187,14 +186,18 @@ class CreateTranslation extends Action
     }
 
     /**
-     * A default-language entry goes to the chosen language (or the first language with a
-     * twin collection); any other entry goes to the default language.
+     * The chosen language when the entry lacks it, else null (the entry is skipped).
+     * Without a choice: the first language the entry lacks, or null.
      */
-    private function targetLanguage(Entry $item, ?string $chosen): string
+    private function targetLanguage(Entry $item, ?string $chosen): ?string
     {
         $targets = $this->targetLanguages($item);
 
-        return $targets->containsStrict($chosen) ? (string) $chosen : (string) $targets->first(default: $this->languages->default());
+        if ($chosen !== null) {
+            return $targets->containsStrict($chosen) ? $chosen : null;
+        }
+
+        return $targets->first();
     }
 
     /**
@@ -206,25 +209,18 @@ class CreateTranslation extends Action
         $base = $this->handles->baseCollection($item->collectionHandle());
         $handle = $base === null ? null : $this->handles->collectionPairs()->get($base)?->get($language);
 
-        if ($handle === null || $this->translations->of($item) === $language) {
-            return null;
-        }
-
-        return Collection::findByHandle($handle);
+        return $handle === null ? null : Collection::findByHandle($handle);
     }
 
     /**
-     * The languages the entry can be copied into: the default language for an entry
-     * of another language, else every other language with a twin collection.
+     * The languages the entry can be copied into: the languages its group lacks that
+     * have a twin collection.
      *
      * @return Items<int, string>
      */
     private function targetLanguages(Entry $item): Items
     {
-        $default = $this->languages->default();
-        $candidates = $this->translations->of($item) === $default ? $this->languages->others($default) : [$default];
-
-        return collect($candidates)
+        return collect($this->missing->of($item))
             ->filter(fn (string $language): bool => $this->targetCollection($item, $language) !== null)
             ->values();
     }
@@ -236,30 +232,19 @@ class CreateTranslation extends Action
         return $target !== null && $user->can('create', [Entry::class, $target, $item->site()]);
     }
 
-    private function isLinked(Entry $item): bool
-    {
-        $id = $this->translations->translationId($item);
-
-        return $id !== null && Entries::find($id) !== null;
-    }
-
     /**
-     * The other languages that have a twin for every selected entry, when every selected
-     * entry is in the default language.
+     * The languages that at least one selected entry lacks, in the order of the settings.
+     * A run skips an entry that has the chosen language.
      *
      * @return array<string, string>
      */
     private function languageChoices(): array
     {
         $languages = $this->languages;
-        $items = collect($this->items ?? []);
+        $items = collect($this->items ?? [])->filter(fn ($item): bool => $item instanceof Entry);
 
-        if ($items->isEmpty() || $items->contains(fn ($item): bool => ! $item instanceof Entry || ! $languages->isDefault($this->translations->of($item) ?? ''))) {
-            return [];
-        }
-
-        return collect($languages->others($languages->default()))
-            ->filter(fn (string $language): bool => $items->every(fn (Entry $item): bool => $this->targetCollection($item, $language) !== null))
+        return collect($languages->all())
+            ->filter(fn (string $language): bool => $items->contains(fn (Entry $item): bool => $this->targetLanguages($item)->contains($language)))
             ->mapWithKeys(fn (string $language): array => [$language => $languages->language($language)->name ?? $language])
             ->all();
     }

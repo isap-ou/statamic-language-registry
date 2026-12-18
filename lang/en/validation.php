@@ -9,4 +9,6 @@ return [
     'prefix_taken' => 'The prefix [:prefix] is used twice.',
     'translation_needs_language' => 'The translation must be a page of a language of the registry.',
     'translation_needs_edit_right' => 'You may not edit [:title], and this link changes its translation link.',
+    'translation_one_per_language' => 'A page lists one translation per language.',
+    'translation_links_default_language' => 'A translation links one page in the default language.',
 ];

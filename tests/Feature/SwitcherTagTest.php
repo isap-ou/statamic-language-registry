@@ -20,6 +20,19 @@ class SwitcherTagTest extends TestCase
         $this->assertSame('uk|Українська|UA|current|default|/contacts;ru|Русский|RU|||/ru/contacts;', $this->parse('switcher_loop', ['id' => 'contacts']));
     }
 
+    public function test_the_pair_links_every_member_of_a_group(): void
+    {
+        $this->buildSite();
+        $this->addBelarusian();
+        [, $ru] = $this->makeGroup();
+        app(Languages::class)->setCurrent('ru');
+
+        $this->assertSame(
+            'uk|Українська|UA||default|/cases/test-uk;ru|Русский|RU|current||/ru/cases/test-ru;be|Беларуская|BE|||/be/cases/test-be;',
+            $this->parse('switcher_loop', ['id' => $ru->id()]),
+        );
+    }
+
     public function test_the_id_parameter_wins_and_the_current_language_comes_from_the_request(): void
     {
         $this->buildSite();

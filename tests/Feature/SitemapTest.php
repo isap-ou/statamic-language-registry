@@ -72,6 +72,21 @@ class SitemapTest extends TestCase
         }
     }
 
+    public function test_every_member_of_a_group_of_three_has_all_alternates(): void
+    {
+        $this->addBelarusian();
+        $group = $this->makeGroup();
+        $xml = $this->sitemap();
+
+        foreach ($group as $entry) {
+            $block = $this->urlBlock($xml, $entry->absoluteUrl());
+
+            foreach (array_combine(['uk', 'ru', 'be'], $group) as $hreflang => $member) {
+                $this->assertStringContainsString('<xhtml:link rel="alternate" hreflang="'.$hreflang.'" href="'.$member->absoluteUrl().'" />', $block);
+            }
+        }
+    }
+
     public function test_the_alternates_take_hreflang_from_the_settings_not_the_key(): void
     {
         $this->changeSettings(['languages' => [

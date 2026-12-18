@@ -10,7 +10,10 @@ use Isapp\LanguageRegistry\Translations;
  * the link to its translation.
  *
  * @method static string|null of(mixed $entry)
+ * @method static list<string> translationIds(mixed $entry)
  * @method static string|null translationId(mixed $entry)
+ * @method static \Illuminate\Support\Collection<string, \Statamic\Contracts\Entries\Entry> group(mixed $entry)
+ * @method static \Statamic\Contracts\Entries\Entry|null translationIn(mixed $entry, string $language)
  * @method static \Statamic\Contracts\Entries\Entry|null translationOf(mixed $entry)
  * @method static \Illuminate\Support\Collection<int, \Isapp\LanguageRegistry\Data\AlternateData> alternates(mixed $entry)
  * @method static string|null switchUrl(mixed $entry = null)

@@ -13,7 +13,7 @@ use Statamic\Support\Str;
 /**
  * Adds the language fields to entry blueprints at runtime, so nobody edits a blueprint:
  * - a paired collection gets the `translation` field (an entry of the twin collections,
- *   max 1, not copied into a duplicate, checked by the TranslationInOtherLanguage rule);
+ *   one per twin on a default collection, else one; not copied into a duplicate; checked by the TranslationInOtherLanguage rule);
  * - a tagged collection gets the `language` select (the language keys, default = the
  *   default language).
  * Both go to the `sidebar` tab, also in a blueprint without one.
@@ -53,6 +53,9 @@ class EnsureLanguageFields
 
         if ($this->handles->isRoutable($collection) && ! $blueprint->hasField('translation')) {
             $blueprint->ensureField('translation', $this->translationField($collection), $this->sidebar);
+        } elseif ($this->handles->isRoutable($collection) && $this->needsSize($blueprint, $collection)) {
+            // A field from the blueprint file or the fieldset: only the size follows the languages.
+            $blueprint->ensureFieldHasConfig('translation', ['max_items' => $this->maxItems($collection)]);
         }
 
         if ($this->handles->isTagged($collection) && ! $blueprint->hasField('language')) {
@@ -69,13 +72,39 @@ class EnsureLanguageFields
             'type' => 'entries',
             'display' => __('language-registry::fields.translation'),
             'instructions' => __('language-registry::fields.translation_instructions'),
-            'max_items' => 1,
+            'max_items' => $this->maxItems($collection),
             'mode' => 'default',
             'create' => false,
             'duplicate' => false,
             'collections' => $this->targetCollections($collection),
             'validate' => ['new \\'.TranslationInOtherLanguage::class.'({collection}, {id})'],
         ];
+    }
+
+    /**
+     * True for an `entries` field of another size. The field this listener added has the
+     * right size already (Statamic keeps it apart from the tabs of the blueprint).
+     */
+    private function needsSize(Blueprint $blueprint, string $collection): bool
+    {
+        $field = $blueprint->field('translation');
+
+        return $field?->type() === 'entries' && $field->get('max_items') !== $this->maxItems($collection);
+    }
+
+    /**
+     * How many entries the field holds: a default collection lists one entry per other
+     * language with a twin, a twin links one default-language entry.
+     */
+    private function maxItems(string $collection): int
+    {
+        if (! $this->languages->isDefault($this->handles->collectionLanguage($collection))) {
+            return 1;
+        }
+
+        $base = (string) $this->handles->baseCollection($collection);
+
+        return max(1, $this->handles->collectionPairs()->get($base)?->except($this->languages->default())->count() ?? 0);
     }
 
     /**

@@ -27,6 +27,20 @@ class UntranslatedFilterTest extends TestCase
         $this->assertSame([$draft->id()], $this->filter('draft'));
     }
 
+    public function test_with_three_languages_a_group_without_one_language_is_missing(): void
+    {
+        $this->buildSite();
+        $this->addBelarusian();
+        [$full] = $this->makeGroup();
+        [$draft] = $this->makeGroup(bePublished: false);
+        $half = $this->makeCase('cases', 'half');
+        $this->link($half, $this->makeCase('cases_ru', 'half'));
+
+        $this->assertSame([$half->id()], $this->filter('missing'));
+        $this->assertSame([$draft->id()], $this->filter('draft'));
+        $this->assertNotContains($full->id(), [...$this->filter('missing'), ...$this->filter('draft')]);
+    }
+
     public function test_it_shows_only_in_the_listing_of_a_paired_collection(): void
     {
         $this->assertTrue($this->app->make(Untranslated::class)->context(['collection' => 'cases'])->visibleTo('entries'));

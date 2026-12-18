@@ -79,6 +79,37 @@ trait BuildsLanguageContent
     /**
      * Link two entries the way an editor does: set the field on one and save it.
      */
+    /**
+     * A third language `be` under `/be`, with the twin collection `cases_be`.
+     */
+    protected function addBelarusian(): void
+    {
+        Collection::make('cases_be')->routes('be/cases/{slug}')->template('page')->save();
+        $this->changeSettings([
+            'languages' => [...static::settings()['languages'], ['key' => 'be', 'name' => 'Беларуская', 'prefix' => 'be']],
+            'collection_pairs' => [...static::settings()['collection_pairs'], ['base' => 'cases', 'language' => 'be']],
+        ]);
+    }
+
+    /**
+     * A uk case with its ru and be twins, stored as a translation group and saved
+     * quietly: the uk case lists both twins, each twin links the uk case.
+     *
+     * @return array{0: EntryContract, 1: EntryContract, 2: EntryContract}
+     */
+    protected function makeGroup(bool $bePublished = true): array
+    {
+        $uk = $this->makeCase('cases', 'uk');
+        $ru = $this->makeCase('cases_ru', 'ru');
+        $be = $this->makeCase('cases_be', 'be', $bePublished);
+
+        $uk->set('translation', [$ru->id(), $be->id()])->saveQuietly();
+        $ru->set('translation', $uk->id())->saveQuietly();
+        $be->set('translation', $uk->id())->saveQuietly();
+
+        return [$uk, $ru, $be];
+    }
+
     protected function link(EntryContract $entry, EntryContract $partner): void
     {
         $entry->set('translation', $partner->id())->save();

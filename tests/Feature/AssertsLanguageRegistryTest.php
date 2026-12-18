@@ -86,6 +86,17 @@ class AssertsLanguageRegistryTest extends TestCase
         $this->assertFailsWith('copies the translation link into a duplicate', fn () => $this->assertPairedBlueprintsHaveATranslationField());
     }
 
+    public function test_it_passes_on_a_group_and_fails_on_a_list_that_a_twin_does_not_link_back(): void
+    {
+        $this->addBelarusian();
+        [$uk, , $be] = $this->makeGroup();
+
+        $this->assertTranslationLinksAreReciprocal();
+
+        $be->remove('translation')->saveQuietly();
+        $this->assertFailsWith('does not link back', fn () => $this->assertTranslationLinksAreReciprocal());
+    }
+
     public function test_it_fails_on_a_one_way_link(): void
     {
         $uk = $this->makeCase('cases', 'uk');

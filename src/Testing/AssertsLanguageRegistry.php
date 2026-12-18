@@ -127,7 +127,8 @@ trait AssertsLanguageRegistry
 
     /**
      * Every `translation` link points to an existing entry in another language that
-     * links back.
+     * links back. A default-language entry lists one entry per language; an entry of
+     * another language links one entry.
      */
     protected function assertTranslationLinksAreReciprocal(): void
     {
@@ -147,11 +148,17 @@ trait AssertsLanguageRegistry
             ->get();
 
         foreach ($linked as $entry) {
-            $partner = Entry::find($translations->translationId($entry));
+            $partners = collect($translations->translationIds($entry))->map(fn (string $id) => Entry::find($id));
 
-            $this->assertNotNull($partner, "[{$entry->id()}] links to a missing entry.");
-            $this->assertSame($entry->id(), $translations->translationId($partner), "[{$partner->id()}] does not link back to [{$entry->id()}].");
-            $this->assertNotSame($translations->of($entry), $translations->of($partner), "[{$entry->id()}] links to the same language.");
+            foreach ($partners as $partner) {
+                $this->assertNotNull($partner, "[{$entry->id()}] links to a missing entry.");
+                $this->assertContains($entry->id(), $translations->translationIds($partner), "[{$partner->id()}] does not link back to [{$entry->id()}].");
+                $this->assertNotSame($translations->of($entry), $translations->of($partner), "[{$entry->id()}] links to the same language.");
+            }
+
+            $languages = $partners->map(fn ($partner): ?string => $translations->of($partner));
+            $this->assertTrue($languages->duplicates()->isEmpty(), "[{$entry->id()}] lists two entries in one language.");
+            $this->assertTrue($languages->count() === 1 || $this->languageRegistry()->isDefault((string) $translations->of($entry)), "[{$entry->id()}] links more than one entry.");
         }
     }
 

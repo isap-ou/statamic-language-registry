@@ -5,6 +5,7 @@ namespace Isapp\LanguageRegistry\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Isapp\LanguageRegistry\Handles;
+use Isapp\LanguageRegistry\Languages;
 use Isapp\LanguageRegistry\Support\LinkChanges;
 use Isapp\LanguageRegistry\Translations;
 use Statamic\Contracts\Entries\Entry as EntryContract;
@@ -13,13 +14,14 @@ use Statamic\Facades\User;
 
 /**
  * Blocks a `translation` link to the entry itself, to an entry in the same language
- * and to an entry without a language. With a current user, it also blocks a save that
- * changes the link of another entry (the target, the old partner of the target, an
- * old partner of this entry: Support\LinkChanges) that the user may not edit. A save
- * without a user (code, import) is trusted.
+ * and to an entry without a language. A default-language entry may list one entry per
+ * other language; an entry of another language links one default-language entry. With
+ * a current user, it also blocks a save that changes the link of another entry
+ * (Support\LinkChanges) that the user may not edit. A save without a user (code,
+ * import) is trusted.
  *
  * The rule is implicit, so it also runs for a cleared field: Statamic adds `nullable`,
- * which skips other rules for null, and a cleared link frees the old partner.
+ * which skips other rules for null, and a cleared link frees the old members.
  *
  * Used by the fieldset `language-registry::translation` as
  * `new \Isapp\LanguageRegistry\Rules\TranslationInOtherLanguage({collection}, {id})`. Statamic fills the
@@ -47,9 +49,13 @@ class TranslationInOtherLanguage implements ValidationRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        $targetId = is_array($value) ? ($value[0] ?? null) : $value;
-        $targetId = is_string($targetId) && $targetId !== '' ? $targetId : null;
-        $error = $targetId === null ? null : $this->error($targetId);
+        $ids = collect(is_array($value) ? $value : [$value])
+            ->filter(fn (mixed $id): bool => is_string($id) && $id !== '')
+            ->values()
+            ->all();
+        $translations = app(Translations::class);
+        $own = $this->ownLanguage($translations);
+        $error = collect($ids)->map(fn (string $id): ?string => $this->error($id))->filter()->first() ?? $this->groupError($translations, $own, $ids);
 
         if ($error !== null) {
             $fail(__($error));
@@ -57,7 +63,7 @@ class TranslationInOtherLanguage implements ValidationRule
             return;
         }
 
-        $denied = $this->deniedEntry($targetId);
+        $denied = $this->deniedEntry($own, $ids);
 
         if ($denied !== null) {
             $fail(__('language-registry::validation.translation_needs_edit_right', ['title' => $denied->get('title') ?? $denied->id()]));
@@ -65,9 +71,32 @@ class TranslationInOtherLanguage implements ValidationRule
     }
 
     /**
-     * The first entry that this save changes and the current user may not edit, or null.
+     * The message key when the targets break the group: two in one language on a
+     * default-language entry, or on another entry more than one target or one outside
+     * the default language.
+     *
+     * @param  list<string>  $ids
      */
-    private function deniedEntry(?string $targetId): ?EntryContract
+    private function groupError(Translations $translations, ?string $own, array $ids): ?string
+    {
+        $default = app(Languages::class)->default();
+        $languages = collect($ids)->map(fn (string $id): ?string => $translations->of(Entry::find($id)))->filter()->values();
+
+        if ($own === $default) {
+            return $languages->duplicates()->isNotEmpty() ? 'language-registry::validation.translation_one_per_language' : null;
+        }
+
+        return $own !== null && ($languages->count() > 1 || $languages->contains(fn (?string $language): bool => $language !== $default))
+            ? 'language-registry::validation.translation_links_default_language'
+            : null;
+    }
+
+    /**
+     * The first entry that this save changes and the current user may not edit, or null.
+     *
+     * @param  list<string>  $ids
+     */
+    private function deniedEntry(?string $own, array $ids): ?EntryContract
     {
         $user = User::current();
 
@@ -75,10 +104,8 @@ class TranslationInOtherLanguage implements ValidationRule
             return null;
         }
 
-        $target = $targetId === null ? null : Entry::find($targetId);
-
         return app(LinkChanges::class)
-            ->changedBy($this->id, $target)
+            ->changedBy($this->id, $own, $ids)
             ->first(fn (EntryContract $entry): bool => ! $user->can('edit', $entry));
     }
 

@@ -41,12 +41,21 @@ Open **Tools → Addons → Language Registry → Settings**. The page needs the
 
 ## Work with translations
 
-- **Create translation.** In the entry listing or on an entry, run the action "Create translation". The copy is a draft in the twin collection, with the same data and slug. Both entries link each other. An `entries` field of the copy points to the translations of the linked entries; an entry without a translation is left out, and an entry of a collection that is not paired stays. The copy of the home becomes the root of the twin tree; a child goes under the twin of its parent. With more than one other language, pick the language. The action needs the right to edit the entry and to create entries in the twin collection.
-- **Translation filter.** Filter the listing by "No translation", select all and run "Create translation" once.
-- **Link by hand.** Pick the twin in the `translation` field of one entry and save. The addon writes the link back to the other entry. A copy made by "Duplicate" gets no link. The editor needs the right to edit every entry whose link changes: the twin, and an old partner that loses its link.
+- **Create translation.** In the entry listing or on an entry, run the action "Create translation". The copy is a draft in the twin collection, with the same data and slug. Both entries link each other. An `entries` field of the copy points to the translations of the linked entries; an entry without a translation is left out, and an entry of a collection that is not paired stays. The copy of the home becomes the root of the twin tree; a child goes under the twin of its parent. With more than one other language, pick the language. The action stays while the page lacks a language, and offers only the missing languages; a bulk run skips an entry that already has the chosen language. The action needs the right to edit the entry and to create entries in the twin collection.
+- **Translation filter.** Filter the listing by "No translation" (a page that lacks a language), select all and run "Create translation" once.
+- **Link by hand.** Pick the twin in the `translation` field of one entry and save. The addon writes the link back to the other entry. With three or more languages, see [Three or more languages](#three-or-more-languages). A copy made by "Duplicate" gets no link. The editor needs the right to edit every entry whose link changes: the twin, and an old partner that loses its link.
 - **Apply structure.** In the list of collections or navigations, run "Apply structure to other languages" on the default-language one. Each twin tree takes the order of the base tree. A page without a translation is skipped and its children move up. Pages that only the other language has stay at the end. With the toggle "Apply the structure automatically", each save of a base tree does the same.
 
 Hreflang and the switcher show a translation only while both entries are published.
+
+### Three or more languages
+
+The translations of a page form a group. The page of the default language holds the group: its `translation` field lists one page per other language. Each other page links the page of the default language. Set the link on either side:
+
+- On the uk page, pick the ru page and the be page. Both get the link back.
+- On the be page, pick the uk page. The uk page adds the be page to its list; a be page that it listed before loses its link.
+
+Hreflang, the switcher and the sitemap show every published page of the group. A page of another language cannot link a page that is not in the default language. With two languages, nothing changes: the field holds one page, and the stored value stays one ID.
 
 ## Front end
 
@@ -74,7 +83,7 @@ Each row has `code`, `name`, `label`, `hreflang`, `current`, `default` and `url`
 Helpers for Blade and PHP come in three services, each with a facade in `Isapp\LanguageRegistry\Facades`:
 - `Languages` (facade `Language`): the languages and the current one. `Language::current()`, `Language::url('/contacts')`, `Language::homeUrl()`, `Language::language()->hreflang` (the `Data\LanguageData` of the current language).
 - `Handles` (facade `Handles`): the collections, navigations and global sets of each language. `Handles::collection('articles')` (the handle in the current language), `Handles::navigation('main')`, `Handles::globalSet('site_settings')`.
-- `Translations` (facade `Translation`): the language of an entry and its translation. `Translation::of($entry)`, `Translation::translationOf($entry)`, `Translation::alternates($entry)` (a collection of `Data\AlternateData` with `hreflang` and `url`), `Translation::switchUrl($entry)`.
+- `Translations` (facade `Translation`): the language of an entry and its translation. `Translation::of($entry)`, `Translation::translationIn($entry, 'ru')` (the live page of the group in that language), `Translation::group($entry)` (every page of the group, keyed by language), `Translation::alternates($entry)` (a collection of `Data\AlternateData` with `hreflang` and `url`). `translationOf()` and `switchUrl()` are deprecated since 1.1.0: they see only the first other language.
 
 In PHP, inject the service through the constructor. Inject `Isapp\LanguageRegistry\LanguageFilter` and call `filter($entries)` to keep the entries of the current language. Inject `Isapp\LanguageRegistry\GlobalsLocalizer` and call `for('site_settings')->get('address')` to read a global value with the fallback.
 

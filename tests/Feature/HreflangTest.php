@@ -38,6 +38,37 @@ class HreflangTest extends TestCase
         $this->get($ru->url())->assertOk()->assertSeeInOrder($expected, false);
     }
 
+    public function test_every_live_member_of_a_group_of_three_gets_all_alternates(): void
+    {
+        $this->addBelarusian();
+        [$uk, $ru, $be] = $this->makeGroup();
+
+        $expected = [
+            '<link rel="alternate" hreflang="uk" href="'.$uk->absoluteUrl().'">',
+            '<link rel="alternate" hreflang="ru" href="'.$ru->absoluteUrl().'">',
+            '<link rel="alternate" hreflang="be" href="'.$be->absoluteUrl().'">',
+            '<link rel="alternate" hreflang="x-default" href="'.$uk->absoluteUrl().'">',
+        ];
+
+        foreach ([$uk, $ru, $be] as $entry) {
+            $this->get($entry->url())->assertOk()->assertSeeInOrder($expected, false);
+        }
+    }
+
+    public function test_a_draft_member_of_a_group_is_left_out_of_the_alternates(): void
+    {
+        $this->addBelarusian();
+        [$uk, $ru] = $this->makeGroup(bePublished: false);
+
+        $this->get($ru->url())->assertOk()
+            ->assertSeeInOrder([
+                '<link rel="alternate" hreflang="uk" href="'.$uk->absoluteUrl().'">',
+                '<link rel="alternate" hreflang="ru" href="'.$ru->absoluteUrl().'">',
+                '<link rel="alternate" hreflang="x-default" href="'.$uk->absoluteUrl().'">',
+            ], false)
+            ->assertDontSee('hreflang="be"', false);
+    }
+
     public function test_a_page_with_a_draft_pair_gets_no_alternates(): void
     {
         $uk = $this->makeCase('cases', 'uk');

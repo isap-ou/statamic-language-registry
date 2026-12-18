@@ -275,8 +275,26 @@ class SettingsBlueprint
     private function languageCodes(): array
     {
         return collect(Dictionary::find('languages')->options())
-            ->mapWithKeys(fn (string $name, string $code): array => [$code => "{$name} ({$code})"])
+            ->mapWithKeys(fn (string $name, string $code): array => [$code => $this->languageName($name, $code).' ('.$code.')'])
             ->all();
+    }
+
+    /**
+     * The name of a language code. Statamic translates the names for a few CP languages
+     * only (no `uk`); without a translation, `__()` gives the key back. Then the English
+     * name is used, else the code.
+     */
+    private function languageName(string $name, string $code): string
+    {
+        $key = 'statamic::dictionary-languages.'.$code;
+
+        if ($name !== $key) {
+            return $name;
+        }
+
+        $english = __($key, [], 'en');
+
+        return $english !== $key ? $english : $code;
     }
 
     /**

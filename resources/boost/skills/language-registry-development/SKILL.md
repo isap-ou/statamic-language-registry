@@ -44,7 +44,8 @@ Language::language()->hreflang;      // the `hreflang` value of ru
 Handles::collection('articles');     // 'articles_ru'
 Handles::navigation('main');         // 'main_ru'
 Translation::of($entry);             // the language of an entry, or null
-Translation::translationOf($entry);  // the live twin, or null
+Translation::translationIn($entry, 'ru'); // the live page of the group in ru, or null
+Translation::group($entry);          // every page of the group, keyed by language
 ```
 
 ## Install
@@ -93,11 +94,13 @@ share_globals:
 
 ## Link translations
 
-- In the CP, the action "Create translation" copies an entry as a draft into the twin collection and links both entries. Its `entries` fields point to the translations of the linked entries; an entry without a translation is left out. The filter "Translation" → "No translation" lists the entries without a link.
+- In the CP, the action "Create translation" copies an entry as a draft into the twin collection and links both entries. Its `entries` fields point to the translations of the linked entries; an entry without a translation is left out. The action stays while the group lacks a language. The filter "Translation" → "No translation" lists the entries whose group lacks a language.
 - A CP save of a link needs the right to edit every entry whose link changes (the twin, an old partner). "Create translation" needs the right to edit the entry and to create entries in the twin collection. Code without a current user is not checked.
-- Set the `translation` field on one entry and save it. The listener `SyncTranslationLink` writes the back link and frees the old partners.
+- The translations of a page form a group. The default-language page lists one page per other language; each other page links the default-language page. With two languages the field holds one ID.
+- Set the `translation` field on one entry and save it. The listener `SyncTranslationLink` writes the back links and frees the old partners. A save of a twin with the default-language page adds the twin to that page's list and frees the old page of its language.
 - Do not write the back link yourself. Do not set the field on both sides in a migration or a seeder: save one side with `save()`, not `saveQuietly()`, so the listener runs.
-- The rule `TranslationInOtherLanguage` blocks the entry itself and an entry in the same language.
+- The rule `TranslationInOtherLanguage` blocks the entry itself, an entry in the same language, two entries of one language on a default-language page, and on another page any target outside the default language.
+- Use `translationIn()` and `group()`. `translationOf()` and `switchUrl()` are deprecated: they see only the first other language.
 - On a new entry the rule knows only its collection. In the default `pages` collection, save the home of the other language once before you link it, or set the link on the default home.
 - A link shows (hreflang, switcher) only when both entries are live: published, and dated in the past in a dated collection.
 - The action "Apply structure to other languages" gives the twin trees the order of the base tree. With `mirror_structure` on, each save of a base tree does it.
@@ -118,7 +121,7 @@ The switcher:
 
 - The single tag renders `language-registry::switcher`. Override it in `resources/views/vendor/language-registry/switcher.blade.php`.
 - Each row has `code`, `name`, `label`, `hreflang`, `current`, `default` and `url`. The url is the page for the current language, else its live translation, else the live home of that language, else null.
-- In Blade: `<s:language_switcher />`, or `\Isapp\LanguageRegistry\Facades\Translation::alternates($entry)` (items with `->hreflang` and `->url`) and `\Isapp\LanguageRegistry\Facades\Translation::switchUrl($entry)`. The package registers no alias, so a Blade view names the full class.
+- In Blade: `<s:language_switcher />`, or `\Isapp\LanguageRegistry\Facades\Translation::alternates($entry)` (items with `->hreflang` and `->url`) and `\Isapp\LanguageRegistry\Facades\Translation::translationIn($entry, $code)`. The package registers no alias, so a Blade view names the full class.
 
 ## Tagged collections
 

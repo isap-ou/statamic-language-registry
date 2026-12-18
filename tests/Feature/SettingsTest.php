@@ -163,6 +163,20 @@ class SettingsTest extends TestCase
         $this->assertArrayHasKey('pt-BR', $languageFields['hreflang']['options']);
     }
 
+    public function test_a_language_name_falls_back_to_english_when_statamic_has_no_translation(): void
+    {
+        // Statamic ships no uk dictionary file; a site with uk as the fallback got the raw key.
+        $this->app->setLocale('uk');
+        $this->app['translator']->setFallback('uk');
+
+        $fields = collect($this->app->make(SettingsBlueprint::class)->contents()['tabs']['languages']['sections'][0]['fields'][0]['field']['fields'])
+            ->mapWithKeys(fn (array $field): array => [$field['handle'] => $field['field']]);
+
+        $this->assertSame('Ukrainian (uk)', $fields['key']['options']['uk']);
+        $this->assertSame('Portuguese (Brazil) (pt-BR)', $fields['hreflang']['options']['pt-BR']);
+        $this->assertSame([], collect($fields['key']['options'])->filter(fn (string $label): bool => str_contains($label, '::'))->all());
+    }
+
     public function test_the_settings_page_needs_at_least_one_language(): void
     {
         $this->actingAs(User::make()->email('admin@example.com')->makeSuper()->save());

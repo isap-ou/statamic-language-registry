@@ -59,7 +59,6 @@ class LanguageSwitcher extends Tags
     private function rows(): Collection
     {
         $entry = $this->entry();
-        $translation = $entry === null ? null : $this->translations->translationOf($entry);
 
         return $this->languages->settings()->languages
             ->map(fn (LanguageData $language): SwitcherLanguageData => new SwitcherLanguageData(
@@ -69,18 +68,20 @@ class LanguageSwitcher extends Tags
                 hreflang: $language->hreflang,
                 current: $language->code === $this->languages->current(),
                 default: $this->languages->isDefault($language->code),
-                url: $this->url($language->code, $entry, $translation),
+                url: $this->url($language->code, $entry),
             ))
             ->values();
     }
 
-    private function url(string $code, ?Entry $entry, ?Entry $translation): ?string
+    private function url(string $code, ?Entry $entry): ?string
     {
         if ($code === $this->languages->current()) {
             return $entry?->url() ?? $this->languages->homeUri($code);
         }
 
-        if ($translation !== null && $this->translations->of($translation) === $code) {
+        $translation = $entry === null ? null : $this->translations->translationIn($entry, $code);
+
+        if ($translation !== null) {
             return $translation->url();
         }
 

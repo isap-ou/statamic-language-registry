@@ -7,32 +7,32 @@ use Illuminate\Support\Facades\Log;
 use Isapp\LanguageRegistry\Handles;
 use Isapp\LanguageRegistry\Languages;
 use Isapp\LanguageRegistry\Support\LinkChanges;
+use Isapp\LanguageRegistry\Support\LinkWriter;
 use Isapp\LanguageRegistry\Translations;
 use Statamic\Contracts\Entries\Entry;
 use Statamic\Events\EntryDeleted;
 use Statamic\Events\EntrySaved;
 use Statamic\Events\EntryScheduleReached;
-use Statamic\Facades\Entry as Entries;
 use Statamic\Facades\StaticCache;
 use Statamic\StaticCaching\Invalidator;
 
 /**
- * Keeps the `translation` link two-way. The editor sets it on either page; when that
- * page is saved, the other page gets the link back.
+ * Keeps the translation group linked both ways. The default-language entry D lists one
+ * entry per other language; each of them links D. The editor sets the link on either
+ * side; when that entry is saved, the other entries get the link back.
  *
  * For a saved entry A:
- * - A links to B: B links to A. If B linked to C before, C loses its link.
- * - Every other entry that linked to A (A's old partner D) loses its link, so a
- *   change from D to B, or a cleared field, leaves no one-way link behind.
- * - A link to an entry in the same language writes no back link and is logged; A's
- *   old partner is still freed. The field's validation rule
- *   (Rules\TranslationInOtherLanguage) blocks such a link in the CP. It also blocks a
- *   CP save that would change an entry the user may not edit (Support\LinkChanges
- *   names the entries that this listener changes).
- * - A is already linked both ways: the partner's cached page is invalidated, because
- *   A may have been published or unpublished.
- * - A is deleted: its partner loses its link (handleDeleted()).
- * - A goes live by its date (handleScheduleReached()): its partner is invalidated.
+ * - Support\LinkChanges computes every field that the save rewrites, and
+ *   Support\LinkWriter writes them: the back links, an old member that loses its
+ *   place, an entry that linked A and is no target any more.
+ * - A target in the same language, without a language, or outside the default language
+ *   for a non-default entry gets no back link and is logged. The field's validation
+ *   rule (Rules\TranslationInOtherLanguage) blocks such a link in the CP. It also blocks
+ *   a CP save that would change an entry the user may not edit.
+ * - Every other member of A's group is invalidated in the static cache, because A may
+ *   have been linked, published or unpublished.
+ * - A is deleted: every entry that holds its ID drops it (handleDeleted()).
+ * - A goes live by its date (handleScheduleReached()): the group is invalidated.
  * - A is the home of a language and goes live, stops being live or is deleted: the
  *   whole static cache is flushed. Every page without a published translation links the
  *   other language's home in its switcher, or hides the switcher while that home is
@@ -54,6 +54,7 @@ class SyncTranslationLink
         private readonly Translations $translations,
         private readonly Invalidator $invalidator,
         private readonly LinkChanges $changes,
+        private readonly LinkWriter $writer,
     ) {}
 
     public function handle(EntrySaved $event): void
@@ -66,47 +67,19 @@ class SyncTranslationLink
 
         $this->flushWhenHomeChanged($entry);
 
-        $target = $this->target($entry);
+        $id = (string) $entry->id();
+        $language = $this->translations->of($entry);
+        $ids = $this->translations->translationIds($entry);
+        $targets = $this->changes->targets($id, $language, $ids);
 
-        foreach ($this->changes->linkingTo((string) $entry->id()) as $stale) {
-            if ($target === null || $stale->id() !== $target->id()) {
-                $this->unlink($stale, "its partner [{$entry->id()}] now links elsewhere");
-            }
-        }
-
-        if ($target !== null) {
-            $this->linkBack($entry, $target);
-        }
+        $this->writer->logIgnored($entry, $ids, $targets);
+        $this->writer->apply($this->changes->writes($id, $language, $targets), "the links of [{$id}] changed");
+        $this->invalidateGroup($entry);
     }
 
     /**
-     * The target of A links back to A. Its old partner, if it linked the target, loses
-     * its link.
-     */
-    private function linkBack(Entry $entry, Entry $target): void
-    {
-        // The link is already two-way. The partner still shows this entry's state (live
-        // or not) in its hreflang and switcher, so its cached page must go.
-        if ($this->translations->translationId($target) === $entry->id()) {
-            $this->invalidator->invalidate($target);
-
-            return;
-        }
-
-        $previous = $this->translations->translationId($target);
-        $previousEntry = $previous !== null ? Entries::find($previous) : null;
-
-        if ($previousEntry !== null && $this->translations->translationId($previousEntry) === $target->id()) {
-            $this->unlink($previousEntry, "its partner [{$target->id()}] was linked to [{$entry->id()}]");
-        }
-
-        $target->set('translation', $entry->id())->saveQuietly();
-        $this->invalidator->invalidate($target);
-    }
-
-    /**
-     * A deleted entry frees its partner: the partner loses its link, and its cached
-     * page (hreflang, switcher) goes.
+     * A deleted entry leaves its group: every entry that holds its ID drops it, and its
+     * cached page (hreflang, switcher) goes.
      */
     public function handleDeleted(EntryDeleted $event): void
     {
@@ -116,9 +89,7 @@ class SyncTranslationLink
             return;
         }
 
-        foreach ($this->changes->linkingTo((string) $entry->id()) as $partner) {
-            $this->unlink($partner, "its partner [{$entry->id()}] was deleted");
-        }
+        $this->writer->apply($this->changes->removing((string) $entry->id()), "[{$entry->id()}] was deleted");
 
         $language = $this->homeLanguage($entry);
 
@@ -130,7 +101,8 @@ class SyncTranslationLink
 
     /**
      * A dated entry that goes live by its date fires no EntrySaved. Statamic invalidates
-     * its own page only, so its partner (hreflang, switcher) is invalidated here.
+     * its own page only, so the other members of its group (hreflang, switcher) are
+     * invalidated here.
      */
     public function handleScheduleReached(EntryScheduleReached $event): void
     {
@@ -140,13 +112,7 @@ class SyncTranslationLink
             return;
         }
 
-        $id = $this->translations->translationId($entry);
-        $partner = $id !== null ? Entries::find($id) : null;
-
-        if ($partner instanceof Entry) {
-            $this->invalidator->invalidate($partner);
-        }
-
+        $this->invalidateGroup($entry);
         $this->flushWhenHomeChanged($entry);
     }
 
@@ -200,43 +166,12 @@ class SyncTranslationLink
     }
 
     /**
-     * The entry A links to, when it exists and is in another language of the registry.
+     * Every other member of the entry's group: its hreflang and switcher show this entry.
      */
-    private function target(Entry $entry): ?Entry
+    private function invalidateGroup(Entry $entry): void
     {
-        $id = $this->translations->translationId($entry);
-        $target = $id !== null && $id !== $entry->id() ? Entries::find($id) : null;
-
-        if ($target === null) {
-            return null;
-        }
-
-        if ($this->translations->of($target) === null) {
-            Log::warning('Translation link ignored: the target has no language.', [
-                'entry' => $entry->id(),
-                'target' => $target->id(),
-            ]);
-
-            return null;
-        }
-
-        if ($this->translations->of($target) === $this->translations->of($entry)) {
-            Log::warning('Translation link ignored: the target is in the same language.', [
-                'entry' => $entry->id(),
-                'target' => $target->id(),
-            ]);
-
-            return null;
-        }
-
-        return $target;
-    }
-
-    private function unlink(Entry $entry, string $reason): void
-    {
-        $entry->remove('translation')->saveQuietly();
-        $this->invalidator->invalidate($entry);
-
-        Log::info("Translation link removed from [{$entry->id()}]: {$reason}.", ['entry' => $entry->id()]);
+        $this->translations->group($entry)
+            ->reject(fn (Entry $member): bool => $member->id() === $entry->id())
+            ->each(fn (Entry $member) => $this->invalidator->invalidate($member));
     }
 }
