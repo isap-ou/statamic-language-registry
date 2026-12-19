@@ -100,6 +100,9 @@ class SettingsBlueprint
                         'inject_head' => ['type' => 'toggle', 'default' => true, 'display' => $setting('inject_head'), 'instructions' => $setting('inject_head_instructions')],
                         'inject_form_language' => ['type' => 'toggle', 'default' => true, 'display' => $setting('inject_form_language'), 'instructions' => $setting('inject_form_language_instructions')],
                     ]),
+                    $this->section($setting('section_images'), $setting('section_images_instructions'), [
+                        'asset_alt' => ['type' => 'toggle', 'default' => true, 'display' => $setting('asset_alt'), 'instructions' => $setting('asset_alt_instructions')],
+                    ]),
                     $this->section($setting('share_globals'), $setting('share_globals_instructions'), [
                         'share_globals' => [
                             'type' => 'grid',
