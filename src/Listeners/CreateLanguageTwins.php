@@ -197,9 +197,11 @@ class CreateLanguageTwins
             Blueprint::make($handle)->setNamespace('globals')->setContents($blueprint->contents())->save();
         }
 
+        // The twin starts empty: LocalizedGlobals falls back per field, so a twin holds
+        // only what differs. Copied values would hide every later change of the base.
         $twin = GlobalSet::make($handle)->title($source->title().' ('.$handle.')');
         $twin->save();
-        $twin->inDefaultSite()->data($source->inDefaultSite()?->data()->all() ?? [])->save();
+        $twin->inDefaultSite()->save();
 
         Log::info("language-registry: created the global set [{$handle}] from [{$base}].");
     }

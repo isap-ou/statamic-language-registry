@@ -87,7 +87,7 @@ share_globals:
 
 1. Add the language row, or the pair row, and save the settings. The save does the rest:
    - It creates a missing twin collection with the settings and the blueprints of its base, and the route of the base under the prefix. A route with `{parent_uri}` becomes `{{ parent_uri ?: 'ru' }}/{{ slug }}`, so the prefix comes once.
-   - It creates a missing navigation with the tree of its base, and a missing global set with the values of its base.
+   - It creates a missing navigation with the tree of its base, and a missing global set with the blueprint of its base and no values. Fill only the fields that differ: the rest falls back to the base.
    - It never changes or deletes what exists.
 2. Do not add the `translation` field or the `language` field to a blueprint. `EnsureLanguageFields` adds them at runtime. A field that the blueprint file has stays as it is.
 3. Keep the blueprints of both collections with the same fields. `assertTwinBlueprintsHaveTheSameFields()` checks it.
@@ -161,7 +161,7 @@ $this->globals->for('site_settings')->value('contact_link')?->url();   // augmen
 $this->globals->for('site_settings')->withoutFallback()->get('logo_link'); // the own set only
 ```
 
-`get()` gives the stored value. `value()` gives the augmented value, with one `Value` layer taken off: a `link` field gives an `ArrayableLink` (it casts to the URL of `entry::<id>`), an `assets` field gives assets. When the own value augments to nothing (a link to a deleted entry), `value()` takes the fallback set. Read a `link` field with `value()`, or the page prints `entry::<id>`.
+`get()` gives the stored value. `value()` gives the augmented value, with one `Value` layer taken off: a `link` field gives an `ArrayableLink` (it casts to the URL of `entry::<id>`), an `assets` field gives assets. When the own value augments to nothing (a link to a deleted entry), `value()` takes the fallback set. When no set stores a value, `value()` gives the `default` of the field in the blueprint. Read a `link` field with `value()`, or the page prints `entry::<id>`.
 
 The `share_globals` rows give every view a variable with the global set in the current language, for example `$settings`.
 

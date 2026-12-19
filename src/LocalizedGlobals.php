@@ -23,8 +23,10 @@ use Statamic\Globals\Variables;
  * get() gives the stored value. value() gives the augmented value: a `link` field
  * gives an ArrayableLink (it casts to the URL of `entry::<id>`), an `assets` field
  * gives assets. When the own set holds a value that augments to nothing (a link to a
- * deleted entry, only deleted assets), value() takes the fallback set.
- * withoutFallback() reads the language's own set only.
+ * deleted entry, only deleted assets), value() takes the fallback set. When no set
+ * stores a value for the field, value() gives the `default` of the field in the
+ * blueprint, as Statamic does for a field with no value; the argument $default comes
+ * only after that. withoutFallback() reads the language's own set only.
  *
  * @see docs/specs/language-registry.md (FR-5)
  */
@@ -44,7 +46,8 @@ class LocalizedGlobals
 
     /**
      * The augmented value of the first set whose field augments to something, with one
-     * `Value` layer taken off. A field that no set fills gives the default.
+     * `Value` layer taken off. A field that no set fills gives the default of the field,
+     * then $default.
      */
     public function value(string $key, mixed $default = null): mixed
     {
@@ -52,7 +55,7 @@ class LocalizedGlobals
             ->lazy()
             ->filter(fn (Variables $variables): bool => $this->isFilled($variables->get($key)))
             ->map(fn (Variables $variables): mixed => $this->augmented($variables, $key))
-            ->first(fn (mixed $value): bool => $this->isFilledAugmented($value), $default);
+            ->first(fn (mixed $value): bool => $this->isFilledAugmented($value), fn (): mixed => $this->fieldDefault($key, $default));
     }
 
     /**
@@ -81,6 +84,24 @@ class LocalizedGlobals
     private function sets(): Collection
     {
         return collect([$this->own, $this->fallback])->filter()->values();
+    }
+
+    /**
+     * The augmented `default` of the field, when no set stores a value for it. Statamic
+     * puts the default of the blueprint in place of a missing value when it augments.
+     * The last set is the default language's set, or the own set when it is alone.
+     */
+    private function fieldDefault(string $key, mixed $default): mixed
+    {
+        $sets = $this->sets();
+
+        if ($sets->isEmpty() || $sets->contains(fn (Variables $variables): bool => $this->isFilled($variables->get($key)))) {
+            return $default;
+        }
+
+        $value = $this->augmented($sets->last(), $key);
+
+        return $this->isFilledAugmented($value) ? $value : $default;
     }
 
     private function augmented(Variables $variables, string $key): mixed
