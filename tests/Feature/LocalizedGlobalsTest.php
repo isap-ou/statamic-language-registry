@@ -94,4 +94,31 @@ class LocalizedGlobalsTest extends TestCase
 
         $this->assertSame('none', $this->app->make(GlobalsLocalizer::class)->for('site_settings', 'ru')->withoutFallback()->value('contacts_link', 'none'));
     }
+
+    public function test_value_of_a_field_no_set_stores_gives_the_field_default(): void
+    {
+        $this->assertSame('Mon-Fri 9-18', $this->app->make(GlobalsLocalizer::class)->for('site_settings', 'ru')->value('hours', 'none'));
+        $this->assertSame('Mon-Fri 9-18', $this->app->make(GlobalsLocalizer::class)->for('site_settings', 'uk')->value('hours', 'none'));
+    }
+
+    public function test_value_without_fallback_gives_the_field_default(): void
+    {
+        GlobalSet::findByHandle('site_settings')->inDefaultSite()->set('hours', 'Mon-Sat 10-16')->save();
+
+        $this->assertSame('Mon-Fri 9-18', $this->app->make(GlobalsLocalizer::class)->for('site_settings', 'ru')->withoutFallback()->value('hours'));
+    }
+
+    public function test_a_stored_value_wins_over_the_field_default(): void
+    {
+        GlobalSet::findByHandle('site_settings')->inDefaultSite()->set('hours', 'Mon-Sat 10-16')->save();
+
+        $this->assertSame('Mon-Sat 10-16', $this->app->make(GlobalsLocalizer::class)->for('site_settings', 'ru')->value('hours'));
+    }
+
+    public function test_a_stored_value_that_augments_to_nothing_gives_no_field_default(): void
+    {
+        GlobalSet::findByHandle('site_settings')->inDefaultSite()->set('contacts_link', 'entry::deleted')->save();
+
+        $this->assertSame('none', $this->app->make(GlobalsLocalizer::class)->for('site_settings', 'ru')->value('contacts_link', 'none'));
+    }
 }

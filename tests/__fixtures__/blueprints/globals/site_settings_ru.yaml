@@ -16,3 +16,8 @@ tabs:
             handle: contacts_link
             field:
               type: link
+          -
+            handle: hours
+            field:
+              type: text
+              default: 'Mon-Fri 9-18'

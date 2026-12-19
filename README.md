@@ -34,7 +34,7 @@ Open **Tools → Addons → Language Registry → Settings**. The page needs the
 3. The save creates each twin that does not exist yet:
    - a collection with the settings and the blueprints of its base, and its route under the prefix. A structured base gives a structured twin. When the base has a root page, the root of the twin is the home of the language (`/ru`).
    - a navigation with the collections, the depth and the tree of its base, in the other language;
-   - a global set with the blueprint and the values of its base.
+   - an empty global set with the blueprint of its base. It falls back to the base field by field, so fill only the fields that differ.
    The wizard never changes or deletes what exists.
 4. **Collections.** The section **Structure** has the toggle for the automatic structure mirror. In **Collections without twins**, list the collections with one entry per language (for example reviews): their entries get a `language` field. List the shared collections: one entry serves every language.
 5. **Site.** The sections **Page markup** (the page markup and the form language), **Global sets in every view**, **Sitemap** and **Middleware**.
@@ -85,7 +85,7 @@ Helpers for Blade and PHP come in three services, each with a facade in `Isapp\L
 - `Handles` (facade `Handles`): the collections, navigations and global sets of each language. `Handles::collection('articles')` (the handle in the current language), `Handles::navigation('main')`, `Handles::globalSet('site_settings')`.
 - `Translations` (facade `Translation`): the language of an entry and its translation. `Translation::of($entry)`, `Translation::translationIn($entry, 'ru')` (the live page of the group in that language), `Translation::group($entry)` (every page of the group, keyed by language), `Translation::alternates($entry)` (a collection of `Data\AlternateData` with `hreflang` and `url`). `translationOf()` and `switchUrl()` are deprecated since 1.1.0: they see only the first other language.
 
-In PHP, inject the service through the constructor. Inject `Isapp\LanguageRegistry\LanguageFilter` and call `filter($entries)` to keep the entries of the current language, or `values($values)` to remove the entry ids of another language from Statamic field values (also inside grid, group, replicator and bard rows). It keeps the `translation` field. Inject `Isapp\LanguageRegistry\GlobalsLocalizer` and call `for('site_settings')->get('address')` to read a global value with the fallback. `value('key')` gives the augmented value (a `link` field gives an `ArrayableLink`: it casts to the URL), and takes the fallback set when the own value augments to nothing. `withoutFallback()` reads only the set of the language.
+In PHP, inject the service through the constructor. Inject `Isapp\LanguageRegistry\LanguageFilter` and call `filter($entries)` to keep the entries of the current language, or `values($values)` to remove the entry ids of another language from Statamic field values (also inside grid, group, replicator and bard rows). It keeps the `translation` field. Inject `Isapp\LanguageRegistry\GlobalsLocalizer` and call `for('site_settings')->get('address')` to read a global value with the fallback. `value('key')` gives the augmented value (a `link` field gives an `ArrayableLink`: it casts to the URL), and takes the fallback set when the own value augments to nothing. When no set stores a value, `value('key')` gives the `default` of the field in the blueprint. `withoutFallback()` reads only the set of the language.
 
 ## Middleware
 
@@ -113,6 +113,8 @@ With `pecotamic/sitemap` installed, `/sitemap.xml` lists the hreflang alternates
 ```
 
 The pecotamic defaults list every collection and every taxonomy term. Set `entry_types` and the two term keys for your site.
+
+The alternates come only from the collections in `entry_types` (all routable collections when it is `null`), and a redirect gives none: a redirect has the URL of its target.
 
 A view of your own in `<view path>/vendor/pecotamic/sitemap` (for example `resources/views/vendor/pecotamic/sitemap`) still wins. It gets `$alternates` too: a collection keyed by the absolute URL, with `hreflang` and `url` in each item.
 

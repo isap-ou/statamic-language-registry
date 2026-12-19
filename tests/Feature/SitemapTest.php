@@ -2,6 +2,7 @@
 
 namespace Isapp\LanguageRegistry\Tests\Feature;
 
+use Isapp\LanguageRegistry\Sitemap\SitemapEntries;
 use Isapp\LanguageRegistry\Tests\Concerns\BuildsLanguageContent;
 use Isapp\LanguageRegistry\Tests\Concerns\LoadsSitemapAddon;
 use Isapp\LanguageRegistry\Tests\TestCase;
@@ -112,6 +113,33 @@ class SitemapTest extends TestCase
 
         $this->assertStringNotContainsString($draft->absoluteUrl(), $xml);
         $this->assertStringNotContainsString('xhtml:link', $this->urlBlock($xml, $uk->absoluteUrl()));
+    }
+
+    public function test_a_redirect_puts_no_alternates_on_the_row_of_its_target(): void
+    {
+        $moved = $this->makeCase('cases', 'moved');
+        $moved->set('redirect', '/contacts')->saveQuietly();
+        $twin = $this->makeCase('cases_ru', 'moved');
+        $this->link($moved, $twin);
+
+        $block = $this->urlBlock($this->sitemap(), 'http://localhost/contacts');
+
+        $this->assertStringNotContainsString($twin->absoluteUrl(), $block);
+        $this->assertStringContainsString('hreflang="ru" href="http://localhost/ru/contacts"', $block);
+    }
+
+    public function test_alternates_come_only_from_the_collections_that_the_sitemap_lists(): void
+    {
+        config(['pecotamic.sitemap.entry_types' => ['pages', 'pages_ru']]);
+        $uk = $this->makeCase('cases', 'uk');
+        $ru = $this->makeCase('cases_ru', 'ru');
+        $this->link($uk, $ru);
+
+        $keys = $this->app->make(SitemapEntries::class)->alternates()->keys()->all();
+
+        $this->assertNotContains($uk->absoluteUrl(), $keys);
+        $this->assertNotContains($ru->absoluteUrl(), $keys);
+        $this->assertContains('http://localhost/contacts', $keys);
     }
 
     public function test_priority_and_changefreq_come_from_the_settings(): void

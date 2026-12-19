@@ -88,13 +88,16 @@ class WizardTest extends TestCase
         $this->assertNotSame('n4', $tree[2]['id']);
     }
 
-    public function test_a_twin_global_set_gets_the_base_values(): void
+    public function test_a_twin_global_set_gets_the_blueprint_and_no_values(): void
     {
         $this->buildSite();
 
         $this->saveSettings(['global_pairs' => [['base' => 'site_settings', 'language' => 'ru', 'twin' => 'site_settings_copy']]]);
 
-        $this->assertSame('м. Харків', GlobalSet::findByHandle('site_settings_copy')->inDefaultSite()->get('address'));
+        $twin = GlobalSet::findByHandle('site_settings_copy');
+        $this->assertNotNull($twin?->inDefaultSite());
+        $this->assertSame([], $twin->inDefaultSite()->data()->all());
+        $this->assertNotNull(Blueprint::find('globals.site_settings_copy'));
     }
 
     public function test_a_mounted_twin_hangs_under_the_twin_of_the_mount_page(): void

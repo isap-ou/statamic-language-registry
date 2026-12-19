@@ -2,6 +2,7 @@
 
 namespace Isapp\LanguageRegistry\Sitemap;
 
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\Collection;
 use Isapp\LanguageRegistry\Data\AlternateData;
 use Isapp\LanguageRegistry\Handles;
@@ -16,7 +17,10 @@ use Statamic\Facades\Entry as Entries;
  * - propertiesOf(): changefreq and priority per collection (values from the sitemap
  *   settings of the addon);
  * - alternates(): the hreflang alternates of each translated pair, keyed by the
- *   absolute URL, for the sitemap view of this package (View\SitemapAlternates).
+ *   absolute URL, for the sitemap view of this package (View\SitemapAlternates). It
+ *   reads the entries that the sitemap lists: the collections of
+ *   `pecotamic.sitemap.entry_types` (null means all), and no redirect. A redirect
+ *   has the URL of its target, so it would put its pair on the row of that target.
  *
  * @see docs/specs/language-registry.md (FR-6)
  */
@@ -26,6 +30,7 @@ class SitemapEntries
         private readonly Languages $languages,
         private readonly Handles $handles,
         private readonly Translations $translations,
+        private readonly Repository $config,
     ) {}
 
     /**
@@ -69,17 +74,23 @@ class SitemapEntries
     {
         // A status query needs collections that exist. An empty whereIn() matches every
         // collection in Statamic.
-        $collections = collect($this->handles->routableCollections())->intersect(Collections::handles())->values();
+        $collections = collect($this->handles->routableCollections())->intersect(Collections::handles());
+        $listed = $this->config->get('pecotamic.sitemap.entry_types');
+
+        if (is_array($listed)) {
+            $collections = $collections->intersect($listed);
+        }
 
         if ($collections->isEmpty()) {
             return collect();
         }
 
         return Entries::query()
-            ->whereIn('collection', $collections->all())
+            ->whereIn('collection', $collections->values()->all())
             ->whereNotNull('translation')
             ->whereStatus('published')
             ->get()
+            ->reject(fn (Entry $entry): bool => $entry->isRedirect())
             ->mapWithKeys(fn (Entry $entry): array => [(string) $entry->absoluteUrl() => $this->translations->alternates($entry)])
             ->filter(fn (Collection $alternates): bool => $alternates->isNotEmpty());
     }
