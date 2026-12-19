@@ -26,7 +26,7 @@ use Statamic\Providers\AddonServiceProvider;
  * (SettingsBlueprint) replaces a config file: Registry reads the saved settings.
  *
  * Bindings: Registry and SettingsBlueprint are singletons (they keep no settings);
- * SettingsData, Languages, Handles and Translations are scoped, so each request reads
+ * SettingsData, Languages, Handles, Translations and ImageAlt are scoped, so each request reads
  * the saved settings once.
  *
  * @see docs/specs/language-registry.md
@@ -68,6 +68,7 @@ class ServiceProvider extends AddonServiceProvider
         });
         $this->app->scoped(Handles::class);
         $this->app->scoped(Translations::class);
+        $this->app->scoped(ImageAlt::class);
     }
 
     public function bootAddon(): void

@@ -1,6 +1,6 @@
 ---
 name: language-registry-development
-description: "Use when working in a Statamic 6 project that uses isapp/statamic-language-registry: several languages on one Statamic site, each with its own collections and a URL prefix. Trigger when the request mentions the language registry, its settings page or resources/addons/language-registry.yaml, the Languages, Handles or Translations classes or the Language, Handles or Translation facades, GlobalsLocalizer, LanguageFilter, LocalizedGlobals, SetLanguage, the translation field or the language-registry::translation fieldset, SyncTranslationLink, TranslationInOtherLanguage, the language_switcher tag, the Create translation or Apply structure actions, SitemapEntries or AssertsLanguageRegistry. Also trigger for these tasks: add a language, a paired or tagged collection, a navigation or a global set per language; link an entry to its translation; build hreflang tags or a language switcher; translate a form or a validation message; show reviews or other entries per language; set up the sitemap alternates; test the content against the registry."
+description: "Use when working in a Statamic 6 project that uses isapp/statamic-language-registry: several languages on one Statamic site, each with its own collections and a URL prefix. Trigger when the request mentions the language registry, its settings page or resources/addons/language-registry.yaml, the Languages, Handles or Translations classes or the Language, Handles or Translation facades, GlobalsLocalizer, LanguageFilter, LocalizedGlobals, ImageAlt or the ImageAlt facade, alt_{language} asset fields, SetLanguage, the translation field or the language-registry::translation fieldset, SyncTranslationLink, TranslationInOtherLanguage, the language_switcher tag, the Create translation or Apply structure actions, SitemapEntries or AssertsLanguageRegistry. Also trigger for these tasks: add a language, a paired or tagged collection, a navigation or a global set per language; link an entry to its translation; build hreflang tags or a language switcher; translate a form or a validation message; write the alt text of an image; show reviews or other entries per language; set up the sitemap alternates; test the content against the registry."
 ---
 
 # Statamic Language Registry Development
@@ -16,6 +16,7 @@ Use this skill when you do one of these:
 - Link entries as translations, or build hreflang tags or a language switcher.
 - Show the entries of a tagged collection (for example reviews) per language.
 - Read global text in the current language.
+- Write the `alt` of an image in the current language.
 - Change a form, so that its validation messages come in the visitor's language.
 - Set up the sitemap of `pecotamic/sitemap`.
 - Test the content of the site with `AssertsLanguageRegistry`.
@@ -80,7 +81,7 @@ share_globals:
 - `locale` is the Laravel locale. `hreflang` goes into the hreflang tags and `<html lang>`. `og` goes into `og:locale`.
 - The home of another language is the root of its structured twin (`/ru`), or an entry of the default `pages` collection at `/ru`. The prefix gives it its language.
 - A shared collection belongs to no language. Its entries show in every language.
-- Other keys: `inject_head`, `inject_form_language`, `mirror_structure`, `statamic_web`, `web` (toggles), `sitemap_changefreq`, `sitemap_priority`, `sitemap_priorities` (rows of `collection`, `priority`).
+- Other keys: `inject_head`, `inject_form_language`, `asset_alt`, `mirror_structure`, `statamic_web`, `web` (toggles), `sitemap_changefreq`, `sitemap_priority`, `sitemap_priorities` (rows of `collection`, `priority`).
 - Read any value from `Languages::settings()`, a `Data\SettingsData` object (for example `settings()->mirrorStructure`). `Handles::collectionPairs()`, `navigationPairs()` and `globalPairs()` give the pairs: base handle → language → handle.
 
 ## Add a language or a paired collection
@@ -165,6 +166,27 @@ $this->globals->for('site_settings')->withoutFallback()->get('logo_link'); // th
 
 The `share_globals` rows give every view a variable with the global set in the current language, for example `$settings`.
 
+## Image alt text
+
+One asset serves every language. While the setting `asset_alt` is on (Site tab, section Images, on by default), every asset blueprint with an `alt` field gets `alt_{language}` for each other language, for example `alt_ru`. The `alt` field is for the default language. Do not add these fields to a blueprint file by hand. A save in the blueprint editor of the CP writes them into the file; from then on the toggle does not remove them.
+
+Never print `alt=""` and never read `alt` of an asset directly. Read the alt of the current language with `ImageAlt` and give the text of the page as the fallback:
+
+```php
+use Isapp\LanguageRegistry\ImageAlt;
+
+public function __construct(private readonly ImageAlt $imageAlt) {}
+
+$this->imageAlt->for($entry->hero_image, $entry->title);   // an asset, a Value, an assets query or collection
+$this->imageAlt->for('images::lawyer/avatar.jpg', __('site.lawyer_avatar_alt'));   // an asset id or URL
+```
+
+```blade
+<img src="{{ $image->url() }}" alt="{{ \Isapp\LanguageRegistry\Facades\ImageAlt::for($image, $title) }}">
+```
+
+An empty alt in the current language gives the trimmed fallback, never the alt of another language. `ImageAlt::field('ru')` gives the handle of the field (`alt_ru`). Pass an asset, a `Value`, an id (`images::lawyer/avatar.jpg`) or a URL. A raw stored path (`$entry->get('hero_image')` gives `hero.jpg`) is not an id: it gives the fallback. Use the augmented value or add the container (`images::hero.jpg`). An image in Bard gets the `alt` of the default language from Statamic.
+
 ## Forms
 
 A Statamic form posts to `/!/forms/{form}`, outside the language prefix. The addon adds a hidden `language` input to each such form on the page. A form in a nocache region does not get it. Put it into that template:
@@ -239,4 +261,5 @@ $this->app->instance(SettingsData::class, $this->app->make(Registry::class)->fro
 - A link joins an entry of the default language and one twin. Two non-default languages do not link each other.
 - The site must run at the root of its domain.
 - The field handles `translation` and `language` are fixed.
+- An image in Bard gets the `alt` of the default language: Statamic reads `alt` directly.
 - A save in the blueprint editor writes the ensured fields into the blueprint file. Another addon that rewrites a blueprint later can drop them.

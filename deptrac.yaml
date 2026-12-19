@@ -18,7 +18,7 @@ deptrac:
     - name: Core
       collectors:
         - type: classNameRegex
-          value: '#^Isapp\\LanguageRegistry\\(Registry|Languages|Handles|Translations|LanguageFilter|GlobalsLocalizer|LocalizedGlobals)$#'
+          value: '#^Isapp\\LanguageRegistry\\(Registry|Languages|Handles|Translations|LanguageFilter|GlobalsLocalizer|LocalizedGlobals|ImageAlt)$#'
         - type: directory
           value: src/Support/.*
     # Validation rules of the settings page and of the `translation` field.
