@@ -2,6 +2,12 @@
 
 All notable changes to `isapp/statamic-language-registry`. Earlier versions: see the git tags.
 
+## 1.3.1 — 2026-12-19
+
+### Fixed
+
+- The settings text for global set pairs says that a new twin starts empty, with the blueprint of its base.
+
 ## 1.3.0 — 2026-12-19
 
 ### Added
