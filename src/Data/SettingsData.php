@@ -37,6 +37,7 @@ class SettingsData extends Data
         public bool $mirrorStructure,
         public bool $injectHead,
         public bool $injectFormLanguage,
+        public bool $assetAlt,
         public ChangeFrequency $sitemapChangefreq,
         public float $sitemapPriority,
         public Collection $sitemapPriorities,

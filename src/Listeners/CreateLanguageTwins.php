@@ -8,6 +8,7 @@ use Isapp\LanguageRegistry\Data\PairData;
 use Isapp\LanguageRegistry\Data\SettingsData;
 use Isapp\LanguageRegistry\Enums\TreeKind;
 use Isapp\LanguageRegistry\Handles;
+use Isapp\LanguageRegistry\ImageAlt;
 use Isapp\LanguageRegistry\Languages;
 use Isapp\LanguageRegistry\Registry;
 use Isapp\LanguageRegistry\Support\StructureMirror;
@@ -35,8 +36,8 @@ use Statamic\Facades\Site;
  * It never changes or deletes what exists. It logs what it creates.
  *
  * The registry of the request was read before the save. The listener puts the saved
- * settings into the container and forgets Languages, Handles and Translations, so the
- * next read gets the saved settings.
+ * settings into the container and forgets Languages, Handles, Translations and ImageAlt,
+ * so the next read gets the saved settings.
  *
  * @see docs/specs/language-registry.md (FR-12)
  */
@@ -59,6 +60,7 @@ class CreateLanguageTwins
         $this->container->forgetInstance(Languages::class);
         $this->container->forgetInstance(Handles::class);
         $this->container->forgetInstance(Translations::class);
+        $this->container->forgetInstance(ImageAlt::class);
 
         $languages = $this->container->make(Languages::class);
         $handles = $this->container->make(Handles::class);

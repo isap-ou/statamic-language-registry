@@ -35,6 +35,7 @@ class SettingsTest extends TestCase
         $this->assertSame(['reviews'], $registry->taggedCollections->all());
         $this->assertTrue($registry->injectHead);
         $this->assertFalse($registry->mirrorStructure);
+        $this->assertTrue($registry->assetAlt);
     }
 
     public function test_a_pair_needs_a_known_other_language(): void
@@ -139,7 +140,7 @@ class SettingsTest extends TestCase
             'languages',
             'collection_pairs', 'navigation_pairs', 'global_pairs',
             'mirror_structure', 'tagged_collections', 'shared_collections',
-            'inject_head', 'inject_form_language', 'share_globals',
+            'inject_head', 'inject_form_language', 'asset_alt', 'share_globals',
             'sitemap_changefreq', 'sitemap_priority', 'sitemap_priorities',
             'statamic_web', 'web',
         ], $sections->flatMap(fn (array $section): array => array_column($section['fields'], 'handle'))->all());

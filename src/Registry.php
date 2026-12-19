@@ -94,6 +94,7 @@ class Registry
             mirrorStructure: $this->flag($settings['mirror_structure'] ?? null, false),
             injectHead: $this->flag($settings['inject_head'] ?? null, true),
             injectFormLanguage: $this->flag($settings['inject_form_language'] ?? null, true),
+            assetAlt: $this->flag($settings['asset_alt'] ?? null, true),
             sitemapChangefreq: ChangeFrequency::tryFrom((string) $this->handle($settings['sitemap_changefreq'] ?? null)) ?? ChangeFrequency::Monthly,
             sitemapPriority: $this->number($settings['sitemap_priority'] ?? null) ?? 0.5,
             sitemapPriorities: $this->rows($settings['sitemap_priorities'] ?? [])
