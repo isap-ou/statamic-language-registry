@@ -69,6 +69,31 @@ class LanguagesTest extends TestCase
         $this->assertNull($translations->of('not an entry'));
     }
 
+    /**
+     * An editor can drag a page of a default-language collection under the home of
+     * another language. Its URL then starts with that language's prefix, and the
+     * request runs in that language (SetLanguage reads the path). The entry must have
+     * the same language, or one page sends ru UI text with uk hreflang and og:locale.
+     */
+    public function test_an_entry_under_another_languages_home_gets_that_language(): void
+    {
+        $this->buildSite();
+        $this->entry('pages', 'ru-team', 'team', 'Команда');
+        $this->entry('pages', 'rux', 'rux', 'Rux');
+        Collection::findByHandle('pages')->structure()->in('default')->tree([
+            ['entry' => 'home'],
+            ['entry' => 'contacts'],
+            ['entry' => 'rux'],
+            ['entry' => 'ru', 'children' => [['entry' => 'ru-team']]],
+        ])->save();
+        $translations = app(Translations::class);
+
+        $this->assertSame('/ru/team', Entry::find('ru-team')->uri());
+        $this->assertSame('ru', $translations->of(Entry::find('ru-team')));
+        $this->assertSame('uk', $translations->of(Entry::find('rux')), 'A prefix lookalike is not the prefix.');
+        $this->assertSame('uk', $translations->of(Entry::find('contacts')));
+    }
+
     public function test_a_shared_or_unregistered_entry_has_no_language(): void
     {
         $this->buildSite();
