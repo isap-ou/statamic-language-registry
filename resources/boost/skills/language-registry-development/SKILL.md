@@ -43,7 +43,7 @@ Language::homeUrl();                 // the absolute URL of the ru home
 Language::language()->hreflang;      // the `hreflang` value of ru
 Handles::collection('articles');     // 'articles_ru'
 Handles::navigation('main');         // 'main_ru'
-Translation::of($entry);             // the language of an entry, or null
+Translation::of($entry);             // the language of an entry, or null (an entry of the default collection under /ru is ru)
 Translation::translationIn($entry, 'ru'); // the live page of the group in ru, or null
 Translation::group($entry);          // every page of the group, keyed by language
 ```

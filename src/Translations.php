@@ -51,7 +51,7 @@ class Translations
         $language = $this->handles->collectionLanguage($handle);
 
         if ($language !== null) {
-            return $this->homeLanguageOf($entry) ?? $language;
+            return $this->languageAt($entry, $language);
         }
 
         return $this->handles->isTagged($handle) ? $this->taggedLanguageOf($entry) : null;
@@ -262,17 +262,25 @@ class Translations
     }
 
     /**
-     * The language other than the default whose home URI the entry holds, or null.
-     * This lets an entry of a default-language collection be another language's home
-     * (for example the `/ru` entry of `pages`).
+     * The language of a routable entry, in a collection of the given language.
+     *
+     * - In a collection of the default language, the URL decides, as SetLanguage does
+     *   for the request: `/ru` and `/ru/team` are ru, `/rux` is the default. So the
+     *   `/ru` entry of `pages` is the ru home, and a page an editor puts under it is ru.
+     * - In a collection of another language, only another language's home URI changes
+     *   the language. Otherwise the entry keeps the language of its collection.
      */
-    private function homeLanguageOf(Entry $entry): ?string
+    private function languageAt(Entry $entry, string $collectionLanguage): string
     {
         $uri = $entry->uri();
         $default = $this->languages->default();
 
+        if ($uri !== null && $collectionLanguage === $default) {
+            return $this->languages->fromPath($uri);
+        }
+
         return $this->languages->settings()->languages
             ->first(fn (LanguageData $language): bool => $language->code !== $default && $language->homeUri() === $uri)
-            ?->code;
+            ?->code ?? $collectionLanguage;
     }
 }
