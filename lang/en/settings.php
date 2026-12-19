@@ -45,7 +45,7 @@ return [
     'mirror_structure_instructions' => 'When a tree of the default language is saved, the trees of its twins take the same order. Pages without a translation are skipped.',
     'collection_pairs_instructions' => 'Each row links a collection of the default language to its twin collection in another language. A missing twin gets the settings, blueprints and route of its base when you save.',
     'navigation_pairs_instructions' => 'Each row links a navigation of the default language to its twin. A missing twin gets the tree of its base, with each page replaced by its translation; a page without one is left out.',
-    'global_pairs_instructions' => 'Each row links a global set of the default language to its twin. A missing twin starts with the values of its base; an empty value of the twin falls back to the base.',
+    'global_pairs_instructions' => 'Each row links a global set of the default language to its twin. A missing twin is created empty, with the blueprint of its base. Each empty field of the twin falls back to the base, so fill only the fields that differ.',
     'section_structure' => 'Structure',
     'section_structure_instructions' => 'The order of the pages in the trees of the twins.',
     'section_collections_by_language' => 'Collections without twins',
