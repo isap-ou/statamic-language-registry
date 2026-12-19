@@ -181,7 +181,7 @@ The code follows these rules:
 - Structured values pass as `spatie/laravel-data` objects (`src/Data`). Closed sets of values are enums (`src/Enums`).
 - Collections replace the `array_*` functions.
 - `deptrac.yaml` sets the layers: Enums, Data, Core, Rules, Integration, Facades, Testing and Provider.
-- `phpmd.yml` sets the PHPMD rules. `phpmd.baseline.xml` holds the size findings for `SettingsData`, `CreateLanguageTwins` and `ServiceProvider`. PDepend keeps a cache in `~/.pdepend`. If PHPMD shows an old result, clear that folder.
+- `phpmd.yml` sets the PHPMD rules. `phpmd.baseline.xml` holds the size findings for `SettingsData`, `CreateLanguageTwins` and `ServiceProvider`. PDepend 3 keeps a cache in `$XDG_CACHE_HOME/pdepend`, else in `~/.cache/pdepend`. If PHPMD shows an old result, clear that folder.
 
 ## License
 
