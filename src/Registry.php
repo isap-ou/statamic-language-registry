@@ -2,13 +2,18 @@
 
 namespace Isapp\LanguageRegistry;
 
+use Illuminate\Contracts\Cache\Repository as Cache;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Isapp\LanguageRegistry\Data\LanguageData;
 use Isapp\LanguageRegistry\Data\PairData;
 use Isapp\LanguageRegistry\Data\SettingsData;
 use Isapp\LanguageRegistry\Enums\ChangeFrequency;
+use Statamic\Addons\Addon;
 use Statamic\Addons\AddonRepository;
+use Statamic\Addons\FileSettingsRepository;
+use Statamic\Contracts\Addons\SettingsRepository;
 
 /**
  * Turns the addon settings (the settings page in the Control Panel, stored in
@@ -21,8 +26,16 @@ use Statamic\Addons\AddonRepository;
  *   empty twin handle is `{base}_{language}`.
  * - A row of shared globals or sitemap priorities without its values is left out.
  *
- * The raw settings are read, so a value is never parsed as Antlers. The ServiceProvider
- * binds it as a singleton: it keeps no settings, so a long-lived worker reads fresh ones.
+ * The raw settings are read, so a value is never parsed as Antlers. They are cached:
+ * Statamic builds the settings blueprint and resolves Antlers in every value each time it
+ * loads addon settings (about 30 ms), and the middleware needs them on every request.
+ * The cache keeps a stamp with the values: with Statamic's file driver, the modification
+ * time of the settings file, so a file that a deploy changes is read again. A save on the
+ * settings page forgets the cache (Listeners\RefreshSettings). With another driver, a
+ * change outside the settings page needs forget().
+ *
+ * The ServiceProvider binds it as a singleton: it keeps no settings in the object, so a
+ * long-lived worker reads fresh ones.
  *
  * @see docs/specs/language-registry.md (FR-10)
  */
@@ -38,9 +51,17 @@ class Registry
      */
     private string $localePattern = '/^[A-Za-z0-9_-]+$/';
 
+    /**
+     * The cache key of the raw settings and their stamp.
+     */
+    private string $cacheKey = 'language-registry.settings';
+
     public function __construct(
         private readonly AddonRepository $addons,
         private readonly string $addonId,
+        private readonly Cache $cache,
+        private readonly SettingsRepository $repository,
+        private readonly Filesystem $files,
     ) {}
 
     /**
@@ -68,7 +89,29 @@ class Registry
     {
         $addon = $this->addons->get($this->addonId);
 
-        return $addon === null ? [] : (array) $addon->settings()->raw();
+        if ($addon === null) {
+            return [];
+        }
+
+        $stamp = $this->stamp($addon);
+        $cached = $this->cache->get($this->cacheKey);
+
+        if (is_array($cached) && array_key_exists('stamp', $cached) && $cached['stamp'] === $stamp && is_array($cached['raw'] ?? null)) {
+            return $cached['raw'];
+        }
+
+        $raw = (array) $addon->settings()->raw();
+        $this->cache->forever($this->cacheKey, ['stamp' => $stamp, 'raw' => $raw]);
+
+        return $raw;
+    }
+
+    /**
+     * Forgets the cached settings, so the next read loads the saved ones.
+     */
+    public function forget(): void
+    {
+        $this->cache->forget($this->cacheKey);
     }
 
     /**
@@ -110,6 +153,21 @@ class Registry
     public function twinHandle(string $base, string $language, mixed $twin = null): string
     {
         return $this->handle($twin) ?? $base.'_'.str_replace('-', '_', $language);
+    }
+
+    /**
+     * The version of the stored settings: with Statamic's file driver, the modification
+     * time of the settings file (null while it does not exist); with another driver, null.
+     */
+    private function stamp(Addon $addon): ?int
+    {
+        if (! $this->repository instanceof FileSettingsRepository) {
+            return null;
+        }
+
+        $path = resource_path("addons/{$addon->slug()}.yaml");
+
+        return $this->files->exists($path) ? $this->files->lastModified($path) : null;
     }
 
     /**

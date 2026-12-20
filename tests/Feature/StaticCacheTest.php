@@ -6,9 +6,13 @@ use Illuminate\Support\Facades\Event;
 use Isapp\LanguageRegistry\Tests\Concerns\BuildsLanguageContent;
 use Isapp\LanguageRegistry\Tests\TestCase;
 use Mockery;
+use Statamic\Addons\Addon as AddonClass;
+use Statamic\Contracts\Addons\SettingsRepository;
 use Statamic\Contracts\Entries\Entry as EntryContract;
+use Statamic\Events\AddonSettingsSaved;
 use Statamic\Events\EntryScheduleReached;
 use Statamic\Events\StaticCacheCleared;
+use Statamic\Facades\Addon;
 use Statamic\Facades\Entry;
 use Statamic\StaticCaching\Invalidator;
 
@@ -87,5 +91,24 @@ class StaticCacheTest extends TestCase
 
         $invalidator->shouldHaveReceived('invalidate')
             ->with(Mockery::on(fn ($entry): bool => $entry instanceof EntryContract && $entry->id() === $uk->id()));
+    }
+
+    public function test_a_save_of_the_settings_flushes_the_static_cache(): void
+    {
+        Event::fake([StaticCacheCleared::class]);
+
+        Addon::get($this->addonId())->settings()->set(static::settings())->save();
+
+        Event::assertDispatchedTimes(StaticCacheCleared::class, 1);
+    }
+
+    public function test_a_save_of_another_addon_keeps_the_static_cache(): void
+    {
+        Event::fake([StaticCacheCleared::class]);
+        $settings = $this->app->make(SettingsRepository::class)->make(AddonClass::make('vendor/other-addon'), []);
+
+        AddonSettingsSaved::dispatch($settings);
+
+        Event::assertNotDispatched(StaticCacheCleared::class);
     }
 }

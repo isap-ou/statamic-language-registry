@@ -128,6 +128,41 @@ class SitemapTest extends TestCase
         $this->assertStringContainsString('hreflang="ru" href="http://localhost/ru/contacts"', $block);
     }
 
+    public function test_a_pair_with_an_excluded_url_has_no_alternates(): void
+    {
+        $uk = $this->makeCase('cases', 'uk');
+        $ru = $this->makeCase('cases_ru', 'ru');
+        $this->link($uk, $ru);
+        config(['pecotamic.sitemap.exclude_urls' => ['#^'.preg_quote((string) $ru->url(), '#').'$#']]);
+
+        $xml = $this->sitemap();
+
+        $this->assertStringNotContainsString($ru->absoluteUrl(), $xml);
+        $this->assertStringNotContainsString('xhtml:link', $this->urlBlock($xml, $uk->absoluteUrl()));
+    }
+
+    public function test_a_member_that_the_filter_drops_leaves_the_alternates_of_its_group(): void
+    {
+        $this->addBelarusian();
+        [$uk, $ru, $be] = $this->makeGroup();
+        config(['pecotamic.sitemap.filter' => fn ($entry): bool => $entry->id() !== $be->id()]);
+
+        $block = $this->urlBlock($this->sitemap(), $uk->absoluteUrl());
+
+        $this->assertStringContainsString('href="'.$ru->absoluteUrl().'"', $block);
+        $this->assertStringContainsString('hreflang="x-default"', $block);
+        $this->assertStringNotContainsString($be->absoluteUrl(), $block);
+    }
+
+    public function test_an_excluded_default_member_takes_the_alternates_of_the_group_away(): void
+    {
+        $this->addBelarusian();
+        [$uk, $ru] = $this->makeGroup();
+        config(['pecotamic.sitemap.exclude_urls' => ['#^'.preg_quote((string) $uk->url(), '#').'$#']]);
+
+        $this->assertStringNotContainsString('xhtml:link', $this->urlBlock($this->sitemap(), $ru->absoluteUrl()));
+    }
+
     public function test_alternates_come_only_from_the_collections_that_the_sitemap_lists(): void
     {
         config(['pecotamic.sitemap.entry_types' => ['pages', 'pages_ru']]);

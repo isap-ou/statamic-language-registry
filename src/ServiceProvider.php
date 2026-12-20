@@ -2,6 +2,8 @@
 
 namespace Isapp\LanguageRegistry;
 
+use Illuminate\Contracts\Cache\Repository as Cache;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
@@ -14,6 +16,7 @@ use Isapp\LanguageRegistry\View\ShareGlobals;
 use Isapp\LanguageRegistry\View\SitemapAlternates;
 use Pecotamic\Sitemap\Generator;
 use Statamic\Addons\AddonRepository;
+use Statamic\Contracts\Addons\SettingsRepository;
 use Statamic\Http\Middleware\Localize;
 use Statamic\Providers\AddonServiceProvider;
 
@@ -25,8 +28,8 @@ use Statamic\Providers\AddonServiceProvider;
  * `language-registry`), the views and the translations by itself. The settings page
  * (SettingsBlueprint) replaces a config file: Registry reads the saved settings.
  *
- * Bindings: Registry and SettingsBlueprint are singletons (they keep no settings);
- * SettingsData, Languages, Handles, Translations and ImageAlt are scoped, so each request reads
+ * Bindings: Registry and SettingsBlueprint are singletons (they keep no settings; Registry
+ * caches the raw settings in the cache store); SettingsData, Languages, Handles, Translations and ImageAlt are scoped, so each request reads
  * the saved settings once.
  *
  * @see docs/specs/language-registry.md
@@ -53,7 +56,13 @@ class ServiceProvider extends AddonServiceProvider
     {
         parent::register();
 
-        $this->app->singleton(Registry::class, fn ($app): Registry => new Registry($app->make(AddonRepository::class), $this->addonId));
+        $this->app->singleton(Registry::class, fn ($app): Registry => new Registry(
+            $app->make(AddonRepository::class),
+            $this->addonId,
+            $app->make(Cache::class),
+            $app->make(SettingsRepository::class),
+            $app->make(Filesystem::class),
+        ));
         $this->app->singleton(SettingsBlueprint::class);
         $this->app->scoped(SettingsData::class, fn ($app): SettingsData => $app->make(Registry::class)->settings());
 
