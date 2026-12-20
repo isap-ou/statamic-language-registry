@@ -2,6 +2,22 @@
 
 All notable changes to `isapp/statamic-language-registry`. Earlier versions: see the git tags.
 
+## 1.4.0 — 2026-12-20
+
+### Changed
+
+- The raw settings are cached in the default cache store (`language-registry.settings`). Statamic builds the settings blueprint and resolves Antlers in every value each time it loads addon settings, which cost about 30 ms on every request, also for a page from the static cache. With Statamic's file driver, a changed `resources/addons/language-registry.yaml` is read again by itself. With another driver, a change outside the settings page needs `Registry::forget()`.
+
+### Fixed
+
+- A save of the settings page flushes the static cache. The settings change the markup of every page.
+- A redirect is no translation: hreflang, the switcher, the sitemap alternates and the translation filter skip it.
+- The sitemap alternates leave out what the sitemap leaves out (`pecotamic.sitemap.exclude_urls` and `pecotamic.sitemap.filter`).
+
+### Upgrade
+
+- A test of a site that writes the addon settings without the settings page calls `app(\Isapp\LanguageRegistry\Registry::class)->forget()` after the write.
+
 ## 1.3.1 — 2026-12-19
 
 ### Fixed

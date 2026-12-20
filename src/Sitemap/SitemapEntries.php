@@ -3,6 +3,7 @@
 namespace Isapp\LanguageRegistry\Sitemap;
 
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Collection;
 use Isapp\LanguageRegistry\Data\AlternateData;
 use Isapp\LanguageRegistry\Handles;
@@ -21,6 +22,9 @@ use Statamic\Facades\Entry as Entries;
  *   reads the entries that the sitemap lists: the collections of
  *   `pecotamic.sitemap.entry_types` (null means all), and no redirect. A redirect
  *   has the URL of its target, so it would put its pair on the row of that target.
+ *   It also leaves out what the sitemap leaves out (`pecotamic.sitemap.exclude_urls`
+ *   and `pecotamic.sitemap.filter`, as pecotamic's Generator applies them), and an
+ *   alternate that points to such an entry: the sitemap may not link a URL it hides.
  *
  * @see docs/specs/language-registry.md (FR-6)
  */
@@ -31,6 +35,7 @@ class SitemapEntries
         private readonly Handles $handles,
         private readonly Translations $translations,
         private readonly Repository $config,
+        private readonly Container $container,
     ) {}
 
     /**
@@ -75,23 +80,70 @@ class SitemapEntries
         // A status query needs collections that exist. An empty whereIn() matches every
         // collection in Statamic.
         $collections = collect($this->handles->routableCollections())->intersect(Collections::handles());
-        $listed = $this->config->get('pecotamic.sitemap.entry_types');
+        $entryTypes = $this->config->get('pecotamic.sitemap.entry_types');
 
-        if (is_array($listed)) {
-            $collections = $collections->intersect($listed);
+        if (is_array($entryTypes)) {
+            $collections = $collections->intersect($entryTypes);
         }
 
         if ($collections->isEmpty()) {
             return collect();
         }
 
-        return Entries::query()
+        $listed = Entries::query()
             ->whereIn('collection', $collections->values()->all())
             ->whereNotNull('translation')
             ->whereStatus('published')
             ->get()
             ->reject(fn (Entry $entry): bool => $entry->isRedirect())
-            ->mapWithKeys(fn (Entry $entry): array => [(string) $entry->absoluteUrl() => $this->translations->alternates($entry)])
+            ->filter(fn (Entry $entry): bool => $this->isListed($entry))
+            ->values();
+        $urls = $listed->mapWithKeys(fn (Entry $entry): array => [(string) $entry->absoluteUrl() => true]);
+
+        return $listed
+            ->mapWithKeys(fn (Entry $entry): array => [(string) $entry->absoluteUrl() => $this->listedAlternates($entry, $urls)])
             ->filter(fn (Collection $alternates): bool => $alternates->isNotEmpty());
+    }
+
+    /**
+     * The alternates of an entry that point to listed URLs. None when fewer than two
+     * languages are left or when the `x-default` URL is gone: the rule of
+     * Translations::alternates().
+     *
+     * @param  Collection<string, bool>  $urls  the listed absolute URLs
+     * @return Collection<int, AlternateData>
+     */
+    private function listedAlternates(Entry $entry, Collection $urls): Collection
+    {
+        $alternates = $this->translations->alternates($entry)
+            ->filter(fn (AlternateData $alternate): bool => $urls->has($alternate->url))
+            ->values();
+        $languages = $alternates->reject(fn (AlternateData $alternate): bool => $alternate->hreflang === 'x-default');
+
+        return $languages->count() < 2 || $languages->count() === $alternates->count() ? collect() : $alternates;
+    }
+
+    /**
+     * False when the sitemap leaves the entry out: a pattern of
+     * `pecotamic.sitemap.exclude_urls` matches its URL, or the callable (or class) of
+     * `pecotamic.sitemap.filter` returns false for it.
+     */
+    private function isListed(Entry $entry): bool
+    {
+        $url = (string) $entry->url();
+        $excluded = collect((array) $this->config->get('pecotamic.sitemap.exclude_urls', []))
+            ->contains(fn (mixed $pattern): bool => is_string($pattern) && preg_match($pattern, $url) === 1);
+
+        if ($excluded) {
+            return false;
+        }
+
+        $filter = $this->config->get('pecotamic.sitemap.filter');
+
+        if (is_string($filter) && class_exists($filter)) {
+            $filter = $this->container->make($filter);
+        }
+
+        return ! is_callable($filter) || (bool) $filter($entry);
     }
 }

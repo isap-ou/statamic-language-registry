@@ -78,6 +78,7 @@ share_globals:
 
 - The first language is the default language. It has no prefix. Every other language needs a unique prefix.
 - A pair is keyed by the handle of the default language. An empty twin means `{base}_{language}`.
+- The addon caches the settings (`language-registry.settings` in the default cache store). A changed YAML file is read again by itself. With a database driver, or in a test that writes the settings without the settings page, call `app(\Isapp\LanguageRegistry\Registry::class)->forget()` after the write.
 - `locale` is the Laravel locale. `hreflang` goes into the hreflang tags and `<html lang>`. `og` goes into `og:locale`.
 - The home of another language is the root of its structured twin (`/ru`), or an entry of the default `pages` collection at `/ru`. The prefix gives it its language.
 - A shared collection belongs to no language. Its entries show in every language.
@@ -203,6 +204,7 @@ A Statamic form posts to `/!/forms/{form}`, outside the language prefix. The add
 - Turn a group off with the `statamic_web` or `web` toggle. Do not set the locale in your own middleware.
 - The listener invalidates the other pages of the group in the static cache when an entry changes or goes live by its date.
 - The listener flushes the whole static cache when the home of a language goes live, stops being live or is deleted.
+- A save of the settings page flushes the whole static cache.
 
 ## Sitemap (pecotamic/sitemap)
 
@@ -216,6 +218,7 @@ In `config/pecotamic/sitemap.php`:
 ```
 
 - Set the priorities in the settings: `sitemap_changefreq`, `sitemap_priority` and the `sitemap_priorities` rows per default-language collection.
+- The alternates skip a redirect and an entry that `exclude_urls` or `filter` leaves out.
 - The addon renders the view `pecotamic/sitemap::sitemap` with the `xhtml:link` alternates. A view of the application in `resources/views/vendor/pecotamic/sitemap` wins.
 
 ## Testing

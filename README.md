@@ -56,7 +56,7 @@ The translations of a page form a group. The page of the default language holds 
 - On the uk page, pick the ru page and the be page. Both get the link back.
 - On the be page, pick the uk page. The uk page adds the be page to its list; a be page that it listed before loses its link.
 
-Hreflang, the switcher and the sitemap show every published page of the group. A page of another language cannot link a page that is not in the default language. With two languages, nothing changes: the field holds one page, and the stored value stays one ID.
+Hreflang, the switcher and the sitemap show every published page of the group. A redirect entry is no translation: it has the URL of its target. A page of another language cannot link a page that is not in the default language. With two languages, nothing changes: the field holds one page, and the stored value stays one ID.
 
 ## Front end
 
@@ -116,6 +116,10 @@ A Statamic form posts to `/!/forms/{form}`, outside the language prefix. The pos
 
 ## Static cache
 
+The addon caches its settings in the default cache store (`language-registry.settings`): Statamic resolves Antlers in every value each time it loads addon settings, which costs about 30 ms. A save of the settings page forgets the cache. A changed `resources/addons/language-registry.yaml` (for example after a deploy) is read again by itself. With a database driver for addon settings, a change outside the settings page needs `app(\Isapp\LanguageRegistry\Registry::class)->forget()`.
+
+A save of the settings page flushes the whole static cache: the settings change the markup of every page.
+
 Every page without a published translation links the home of the other language in its switcher. So the listener flushes the whole static cache when the home of a language goes live, stops being live or is deleted. When an entry changes or goes live by its date, the listener invalidates the other pages of its group in the static cache.
 
 ## Sitemap (pecotamic/sitemap)
@@ -131,7 +135,7 @@ With `pecotamic/sitemap` installed, `/sitemap.xml` lists the hreflang alternates
 
 The pecotamic defaults list every collection and every taxonomy term. Set `entry_types` and the two term keys for your site.
 
-The alternates come only from the collections in `entry_types` (all routable collections when it is `null`), and a redirect gives none: a redirect has the URL of its target.
+The alternates come only from the collections in `entry_types` (all routable collections when it is `null`), and a redirect gives none: a redirect has the URL of its target. An entry that the sitemap leaves out (`exclude_urls`, `filter`) is no alternate either.
 
 A view of your own in `<view path>/vendor/pecotamic/sitemap` (for example `resources/views/vendor/pecotamic/sitemap`) still wins. It gets `$alternates` too: a collection keyed by the absolute URL, with `hreflang` and `url` in each item.
 

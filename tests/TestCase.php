@@ -88,7 +88,8 @@ abstract class TestCase extends AddonTestCase
     }
 
     /**
-     * Saves changed settings without events and forgets the scoped registry.
+     * Saves changed settings without events and forgets the cached settings and the
+     * scoped registry.
      *
      * @param  array<string, mixed>  $changes
      */
@@ -97,6 +98,7 @@ abstract class TestCase extends AddonTestCase
         $repository = $this->app->make(SettingsRepository::class);
         $repository->stored[$this->addonId()] = [...($repository->stored[$this->addonId()] ?? []), ...$changes];
 
+        $this->app->make(Registry::class)->forget();
         $this->app->forgetScopedInstances();
     }
 

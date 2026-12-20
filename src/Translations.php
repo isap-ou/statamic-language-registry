@@ -219,11 +219,12 @@ class Translations
 
     /**
      * Published, and dated in the past for a dated collection: what the front end
-     * shows. Statamic's own status() answers both.
+     * shows. Statamic's own status() answers both. A redirect is not live: its URL is
+     * the URL of its target, so hreflang and the switcher would point to another page.
      */
     public function isLive(Entry $entry): bool
     {
-        return $entry->status() === 'published' && $entry->url() !== null;
+        return $entry->status() === 'published' && ! $entry->isRedirect() && $entry->url() !== null;
     }
 
     /**

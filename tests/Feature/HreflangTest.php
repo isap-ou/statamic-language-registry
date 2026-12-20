@@ -78,6 +78,17 @@ class HreflangTest extends TestCase
         $this->get($uk->url())->assertOk()->assertDontSee('<link rel="alternate" hreflang=', false);
     }
 
+    public function test_a_redirect_is_not_a_live_translation(): void
+    {
+        $uk = $this->makeCase('cases', 'uk');
+        $ru = $this->makeCase('cases_ru', 'ru');
+        $ru->set('redirect', '/contacts')->saveQuietly();
+        $this->link($uk, $ru);
+
+        $this->get($uk->url())->assertOk()->assertDontSee('<link rel="alternate" hreflang=', false);
+        $this->assertNull($this->app->make(Translations::class)->translationIn($this->fresh($uk), 'ru'));
+    }
+
     public function test_a_draft_page_gets_no_alternates(): void
     {
         $uk = $this->makeCase('cases', 'uk', published: false);
